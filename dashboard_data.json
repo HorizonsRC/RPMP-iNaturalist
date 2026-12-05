@@ -1,10 +1,10 @@
 {
-  "last_updated": "2026-12-04T16:10:25Z",
-  "total_observations": 576,
+  "last_updated": "2026-12-05T04:15:25Z",
+  "total_observations": 577,
   "new_observations": 0,
   "date_breakdown": {
     "last_7_days": 1,
-    "last_30_days": 2,
+    "last_30_days": 3,
     "last_3_months": 21,
     "last_year": 65,
     "older_than_1_year": 482,
@@ -12,17 +12,17 @@
   },
   "categories": {
     "eradication": {
-      "count": 150,
+      "count": 151,
       "species_in_list": 27,
       "unique_observed": 14,
       "smu_match_rate": 99.3,
       "in_managed_site": 51,
-      "not_in_managed_site": 99,
+      "not_in_managed_site": 100,
       "gpnz_excluded": null,
       "most_recent": {
-        "date": "2026-11-01",
-        "species": "BPF",
-        "location": "PN"
+        "date": "2026-11-20",
+        "species": "CHR",
+        "location": "HW"
       },
       "species_breakdown": [
         {
@@ -35,7 +35,7 @@
         },
         {
           "species": "CHR",
-          "count": 13
+          "count": 14
         },
         {
           "species": "CBS",
@@ -173,14 +173,14 @@
   },
   "system": {
     "agol_status": "success",
-    "email_status": "none needed",
+    "email_status": "unknown",
     "last_pipeline_run": null,
-    "log_file": "iNat_Pipeline_20261205_050017.log",
+    "log_file": "iNat_Pipeline_20261205_170515.log",
     "agol_live_counts": {
       "iNat_Exclusion": 3,
-      "iNat_Eradication": 150,
+      "iNat_Eradication": 151,
       "iNat_ProgressiveContainment": 423,
-      "iNat_AllProgrammes": 576
+      "iNat_AllProgrammes": 577
     }
   },
   "warnings": [],
@@ -198,6 +198,13 @@
       "location": "TR",
       "observed_on": "2026-11-26",
       "id": 417007638
+    },
+    {
+      "species": "CHR",
+      "category": "Eradication",
+      "location": "HW",
+      "observed_on": "2026-11-20",
+      "id": 418665763
     },
     {
       "species": "MPT",
@@ -246,14 +253,14 @@
       "category": "Progressive Containment",
       "location": "TR",
       "observed_on": "2026-10-25",
-      "id": 410877436
+      "id": 410874330
     },
     {
       "species": "OMB",
       "category": "Progressive Containment",
       "location": "TR",
       "observed_on": "2026-10-25",
-      "id": 410874330
+      "id": 410877436
     },
     {
       "species": "OMB",
@@ -279,16 +286,16 @@
     {
       "species": "OMB",
       "category": "Progressive Containment",
-      "location": "WH",
+      "location": "PN",
       "observed_on": "2026-10-16",
-      "id": 408638596
+      "id": 408782987
     },
     {
       "species": "OMB",
       "category": "Progressive Containment",
-      "location": "PN",
+      "location": "WH",
       "observed_on": "2026-10-16",
-      "id": 408782987
+      "id": 408638596
     },
     {
       "species": "OMB",
@@ -302,7 +309,7 @@
       "category": "Eradication",
       "location": "WH",
       "observed_on": "2026-09-29",
-      "id": 404346740
+      "id": 404346584
     },
     {
       "species": "WNS",
@@ -310,13 +317,6 @@
       "location": "WH",
       "observed_on": "2026-09-29",
       "id": 404345686
-    },
-    {
-      "species": "WNS",
-      "category": "Eradication",
-      "location": "WH",
-      "observed_on": "2026-09-29",
-      "id": 404346584
     },
     {
       "species": "WNS",

@@ -561,10 +561,13 @@ require([
     try { await webmap.loadAll(); }
     catch (err) { console.warn("A web map layer did not load:", err); }
 
-    // Basemap layers (e.g. World Imagery's capture-date pop-up) are never clickable.
+    // Imagery and basemap layers are never clickable (e.g. aerial imagery's capture-date pop-up),
+    // whether they sit in the basemap or among the web map's own layers.
+    const NO_CLICK = ["imagery", "imagery-tile", "tile", "map-image", "vector-tile", "wms", "wmts", "web-tile"];
     const bm = webmap.basemap;
-    if (bm) [...bm.baseLayers.toArray(), ...bm.referenceLayers.toArray()].forEach(l => {
-      if ("popupEnabled" in l) l.popupEnabled = false;
+    const bmLayers = bm ? [...bm.baseLayers.toArray(), ...bm.referenceLayers.toArray()] : [];
+    [...bmLayers, ...webmap.allLayers.toArray()].forEach(l => {
+      if ((bmLayers.includes(l) || NO_CLICK.includes(l.type)) && "popupEnabled" in l) l.popupEnabled = false;
     });
 
     for (const k in PROGS) {

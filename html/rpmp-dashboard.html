@@ -106,6 +106,9 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 #prog-view { flex: 1; min-height: 0; display: flex; }
 #panel { width: 350px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px 16px; }
 #map { flex: 1; min-width: 0; position: relative; }
+/* Details of the clicked point: full-height panel on the right (replaces the map pop-up). */
+#details { width: 400px; flex-shrink: 0; background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; }
+#features { min-height: 100%; }
 .desc { font-size: 12px; color: var(--muted); line-height: 1.5; padding: 8px 12px; border-left: 4px solid var(--accent);
         background: var(--accent-bg); border-radius: 4px; }
 .desc strong { color: var(--text); }
@@ -144,6 +147,7 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
   #prog-view { flex-direction: column; }
   #panel { width: 100%; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--border); }
   #map { min-height: 50vh; }
+  #details { width: 100%; max-height: 60vh; border-left: 0; border-top: 1px solid var(--border); }
 }
 </style>
 </head>
@@ -215,6 +219,7 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
     <p class="note" id="p-note"></p>
   </aside>
   <div id="map"></div>
+  <aside id="details" hidden><div id="features"></div></aside>
 </section>
 
 <script src="https://js.arcgis.com/4.30/"></script>
@@ -306,8 +311,10 @@ require([
   "esri/widgets/Legend",
   "esri/widgets/LayerList",
   "esri/widgets/Expand",
-  "esri/widgets/Home"
-], (esriConfig, OAuthInfo, esriId, WebMap, MapView, FeatureLayer, Legend, LayerList, Expand, Home) => {
+  "esri/widgets/Home",
+  "esri/widgets/Features",
+  "esri/core/reactiveUtils"
+], (esriConfig, OAuthInfo, esriId, WebMap, MapView, FeatureLayer, Legend, LayerList, Expand, Home, Features, reactiveUtils) => {
 
   const $ = id => document.getElementById(id);
   const statusEl = $("status");
@@ -322,7 +329,7 @@ require([
 
   let current = null;
   let data = null;            // dashboard_data.json
-  let view = null, webmap = null, sitesLayer = null;
+  let view = null, webmap = null, sitesLayer = null, features = null;
   const obsLayers = {};
   const baseDef = new Map();  // layer → its definitionExpression from the web map
 
@@ -541,9 +548,14 @@ require([
     view = new MapView({
       container: "map", map: webmap,
       constraints: { rotationEnabled: false },
-      popup: { dockEnabled: true, dockOptions: { buttonEnabled: false, breakpoint: false, position: "top-right" } }
+      popupEnabled: false   // clicks open the details panel instead
     });
     await view.when();
+
+    // Details panel: same content as the web map's pop-ups, at full page height.
+    features = new Features({ view, container: "features" });
+    view.on("click", e => features.open({ location: e.mapPoint, fetchFeatures: true }));
+    reactiveUtils.watch(() => features.visible, v => { $("details").hidden = !v; }, { initial: true });
     // A web map layer that fails to load (e.g. "Invalid URL") must not stop the page:
     // the observation and sites layers are found and filtered either way.
     try { await webmap.loadAll(); }
@@ -581,7 +593,7 @@ require([
   // Show only the current programme's observations, filtered; filter the sites to match.
   function applyMap(tab) {
     if (!view) return;
-    view.closePopup?.();
+    if (features) features.visible = false;   // close details when the tab or filters change
     for (const k in obsLayers) {
       const l = obsLayers[k];
       if (!l) continue;

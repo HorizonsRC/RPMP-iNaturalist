@@ -553,22 +553,16 @@ require([
     await view.when();
 
     // Details panel: same content as the web map's pop-ups, at full page height.
+    // Only the current programme's observations and the managed sites are clickable;
+    // nothing else (basemap imagery info, other layers) is ever asked.
     features = new Features({ view, container: "features" });
-    view.on("click", e => features.open({ location: e.mapPoint, fetchFeatures: true }));
+    view.on("click", e => showDetails(e).catch(err => console.warn("Click details failed:", err)));
     reactiveUtils.watch(() => features.visible, v => { $("details").hidden = !v; }, { initial: true });
     // A web map layer that fails to load (e.g. "Invalid URL") must not stop the page:
     // the observation and sites layers are found and filtered either way.
     try { await webmap.loadAll(); }
     catch (err) { console.warn("A web map layer did not load:", err); }
 
-    // Imagery and basemap layers are never clickable (e.g. aerial imagery's capture-date pop-up),
-    // whether they sit in the basemap or among the web map's own layers.
-    const NO_CLICK = ["imagery", "imagery-tile", "tile", "map-image", "vector-tile", "wms", "wmts", "web-tile"];
-    const bm = webmap.basemap;
-    const bmLayers = bm ? [...bm.baseLayers.toArray(), ...bm.referenceLayers.toArray()] : [];
-    [...bmLayers, ...webmap.allLayers.toArray()].forEach(l => {
-      if ((bmLayers.includes(l) || NO_CLICK.includes(l.type)) && "popupEnabled" in l) l.popupEnabled = false;
-    });
 
     for (const k in PROGS) {
       const p = PROGS[k];
@@ -591,6 +585,29 @@ require([
     } else {
       setStatus("");
     }
+  }
+
+  // Find what was clicked in the allowed layers only, fetch the full records (all fields, so the
+  // web map's pop-up content and related inspections work), and show them in the details panel.
+  async function showDetails(e) {
+    const allowed = [obsLayers[current], sitesLayer].filter(Boolean);
+    const hit = await view.hitTest(e, { include: allowed });
+    const idsByLayer = new Map();
+    for (const r of hit.results) {
+      const l = r.graphic?.layer;
+      const oid = l && r.graphic.attributes?.[l.objectIdField];
+      if (oid == null) continue;
+      if (!idsByLayer.has(l)) idsByLayer.set(l, []);
+      idsByLayer.get(l).push(oid);
+    }
+    const found = [];
+    for (const [l, ids] of idsByLayer) {
+      const res = await l.queryFeatures({ objectIds: ids, outFields: ["*"], returnGeometry: true,
+                                          outSpatialReference: view.spatialReference });
+      res.features.forEach(f => { f.layer = l; f.popupTemplate = l.popupTemplate; found.push(f); });
+    }
+    if (found.length) features.open({ features: found, location: e.mapPoint });
+    else features.visible = false;
   }
 
   function withBase(layer, where) {

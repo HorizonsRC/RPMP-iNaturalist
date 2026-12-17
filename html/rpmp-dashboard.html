@@ -129,6 +129,10 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 #reset { margin-top: 8px; font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 4px; cursor: pointer;
          border: 1px solid var(--accent); color: var(--accent); background: #fff; }
 #reset:disabled { opacity: .4; cursor: default; }
+.layer-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.layer-toggle input { margin: 0; accent-color: var(--accent); }
+.layer-toggle input:disabled + span { opacity: .45; }
+.layer-hint { font-size: 12px; color: var(--accent); margin: 4px 0 0 22px; }
 .bar-row { display: grid; grid-template-columns: 1fr 110px 34px; gap: 8px; align-items: center; font-size: 12.5px;
            padding: 3px 4px; border-radius: 4px; cursor: pointer; }
 .bar-row:hover { background: var(--bg); }
@@ -213,6 +217,10 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
       <select id="f-zone" data-site><option value="">Any</option><option value="AMZ">AMZ</option><option value="GNPZ">GNPZ</option></select>
     </div>
     <button id="reset" disabled>Clear filters</button>
+
+    <h2>Map layers</h2>
+    <label class="layer-toggle"><input type="checkbox" id="parcels-toggle" disabled><span>Land parcels</span></label>
+    <p class="layer-hint" id="parcels-hint" hidden>Zoom in to see parcels.</p>
 
     <h2>Observations by species</h2>
     <div id="bars"></div>
@@ -330,6 +338,7 @@ require([
   let current = null;
   let data = null;            // dashboard_data.json
   let view = null, webmap = null, sitesLayer = null, features = null;
+  let parcelLayers = [];
   const obsLayers = {};
   const baseDef = new Map();  // layer → its definitionExpression from the web map
 
@@ -574,6 +583,10 @@ require([
     const hasField = (l, name) => (l.fields || []).some(f => f.name === name);
     sitesLayer = webmap.allLayers.find(l => l.type === "feature" && hasField(l, "specieName") && hasField(l, "OperatingArea"))
               || webmap.allLayers.find(l => l.type === "feature" && l.title === SITES_TITLE) || null;
+    // Land parcels: one layer per district inside the "Land Parcels …" group (clickable when switched on).
+    parcelLayers = webmap.allLayers.filter(l => l.type === "feature" &&
+      (hasField(l, "VnzLand") || /^Land Parcels/i.test(l.parent?.title || ""))).toArray();
+    setupParcelToggle();
     for (const l of [...Object.values(obsLayers), sitesLayer]) if (l) baseDef.set(l, l.definitionExpression || "");
 
     view.ui.add(new Home({ view }), "top-left");
@@ -590,10 +603,37 @@ require([
     }
   }
 
+  // "Land parcels" tick box: always starts off. The parcel layers inside the group are switched on
+  // once, and the group's visibility is then the on/off switch (kept in step with the Layers list).
+  function setupParcelToggle() {
+    const tog = $("parcels-toggle");
+    if (!parcelLayers.length) { tog.disabled = true; return; }
+    const group = webmap.allLayers.find(l => l.type === "group" && /^Land Parcels/i.test(l.title)) || null;
+    for (const l of parcelLayers) {
+      l.visible = true;
+      for (let g = l.parent; g && g !== group && g.type === "group"; g = g.parent) g.visible = true;
+    }
+    const isOn = () => group ? group.visible : parcelLayers.some(l => l.visible);
+    const setOn = on => { if (group) group.visible = on; else parcelLayers.forEach(l => { l.visible = on; }); };
+    setOn(false);
+    tog.checked = false;
+    tog.disabled = false;
+    tog.addEventListener("change", () => setOn(tog.checked));
+    reactiveUtils.watch(isOn, on => { tog.checked = on; });
+
+    // The web map only draws parcels from about city scale in (each layer's visible range).
+    // While the box is ticked but the map is zoomed out past that, say so.
+    const layerLimit = Math.max(...parcelLayers.map(l => l.minScale || Infinity));
+    const limit = Math.min((group && group.minScale) || Infinity, layerLimit);
+    reactiveUtils.watch(() => [view.scale, isOn()], ([scale, on]) => {
+      $("parcels-hint").hidden = !(on && scale > limit);
+    }, { initial: true });
+  }
+
   // Find what was clicked in the allowed layers only, fetch the full records (all fields, so the
   // web map's pop-up content and related inspections work), and show them in the details panel.
   async function showDetails(e) {
-    const allowed = [obsLayers[current], sitesLayer].filter(Boolean);
+    const allowed = [obsLayers[current], sitesLayer, ...parcelLayers].filter(Boolean);
     const hit = await view.hitTest(e, { include: allowed });
     const idsByLayer = new Map();
     for (const r of hit.results) {
@@ -604,7 +644,10 @@ require([
       idsByLayer.get(l).push(oid);
     }
     const found = [];
-    for (const [l, ids] of idsByLayer) {
+    // Observations first, then sites, then parcels, whatever was drawn on top.
+    for (const l of allowed) {
+      const ids = idsByLayer.get(l);
+      if (!ids) continue;
       const res = await l.queryFeatures({ objectIds: ids, outFields: ["*"], returnGeometry: true,
                                           outSpatialReference: view.spatialReference });
       res.features.forEach(f => { f.layer = l; f.popupTemplate = l.popupTemplate; found.push(f); });

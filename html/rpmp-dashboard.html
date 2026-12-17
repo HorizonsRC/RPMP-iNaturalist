@@ -570,7 +570,10 @@ require([
         (l.title === p.layerTitle ||
          (/iNat_RPMP_Observations\/FeatureServer/i.test(decodeURIComponent(l.url || "")) && layerNum(l) === p.layerId)));
     }
-    sitesLayer = webmap.allLayers.find(l => l.type === "feature" && l.title === SITES_TITLE) || null;
+    // Found by its fields, not its title, so renaming or re-adding it in the web map doesn't break it.
+    const hasField = (l, name) => (l.fields || []).some(f => f.name === name);
+    sitesLayer = webmap.allLayers.find(l => l.type === "feature" && hasField(l, "specieName") && hasField(l, "OperatingArea"))
+              || webmap.allLayers.find(l => l.type === "feature" && l.title === SITES_TITLE) || null;
     for (const l of [...Object.values(obsLayers), sitesLayer]) if (l) baseDef.set(l, l.definitionExpression || "");
 
     view.ui.add(new Home({ view }), "top-left");
@@ -578,7 +581,7 @@ require([
     view.ui.add(new Expand({ view, content: new LayerList({ view }), expandTooltip: "Layers", group: "tr" }), "top-left");
 
     const missing = Object.keys(PROGS).filter(k => !obsLayers[k]).map(k => PROGS[k].layerTitle);
-    if (!sitesLayer) missing.push(SITES_TITLE);
+    if (!sitesLayer) missing.push("Pest Plant Sites (a layer with specieName and OperatingArea fields)");
     if (missing.length) {
       console.warn("Layers not found in the web map:", missing, webmap.allLayers.map(l => `${l.type} | ${l.title} | ${l.url}`).toArray());
       setStatus("The map can't filter these layers (not found in the web map): " + missing.join(", "));

@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RPMP iNaturalist Observations</title>
+<link rel="stylesheet" href="https://js.arcgis.com/4.30/esri/themes/light/main.css">
+<!--
+  RPMP iNaturalist dashboard: one page that replaces the Experience Builder app
+  (Home + Exclusion / Eradication / Progressive Containment).
+  This page holds no observation or site data. Map layers and programme figures load from
+  ArcGIS Online after a Horizons sign-in; the Home summary reads dashboard_data.json.
+  Do not add site names or locations here: this repo is public.
+-->
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --dark:    #1a2926;
+  --bg:      #edecea;
+  --surface: #ffffff;
+  --border:  rgba(0,0,0,0.09);
+  --text:    #1a1a18;
+  --muted:   #6b6b67;
+  --faint:   #9a9a96;
+  --excl: #952828; --excl-bg: #FCEBEB; --excl-bar: #c25a5a;
+  --erad: #6e5200; --erad-bg: #FFF8DC; --erad-bar: #C49520;
+  --prog: #2f5a0d; --prog-bg: #EAF3DE; --prog-bar: #6a9a3c;
+  --accent: var(--dark); --accent-bg: #eee; --accent-bar: #888;
+}
+body.t-excl { --accent: var(--excl); --accent-bg: var(--excl-bg); --accent-bar: var(--excl-bar); }
+body.t-erad { --accent: var(--erad); --accent-bg: var(--erad-bg); --accent-bar: var(--erad-bar); }
+body.t-prog { --accent: var(--prog); --accent-bg: var(--prog-bg); --accent-bar: var(--prog-bar); }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; color: var(--text);
+       background: var(--bg); display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Header and tabs ── */
+.top { background: var(--dark); color: #fff; padding: 10px 20px; display: flex; align-items: center; gap: 24px; flex-shrink: 0; }
+.org { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.4); }
+.title { font-size: 19px; font-weight: 700; letter-spacing: -.2px; }
+.tabs { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+.tab { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 20px; cursor: pointer;
+       color: rgba(255,255,255,.75); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
+.tab:hover { background: rgba(255,255,255,.16); }
+.tab[aria-selected="true"] { background: #fff; color: var(--dark); border-color: #fff; }
+.tab.excl[aria-selected="true"] { color: var(--excl); }
+.tab.erad[aria-selected="true"] { color: var(--erad); }
+.tab.prog[aria-selected="true"] { color: var(--prog); }
+.top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 11px; color: rgba(255,255,255,.45); flex-shrink: 0; }
+.top-right .row { display: flex; gap: 8px; align-items: center; }
+#signout { font: inherit; font-size: 11px; color: rgba(255,255,255,.7); background: none; border: 1px solid rgba(255,255,255,.2);
+           border-radius: 12px; padding: 1px 8px; cursor: pointer; }
+#signout:hover { background: rgba(255,255,255,.1); }
+
+#status { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: 90%;
+          background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 16px;
+          box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+#status:empty { display: none; }
+
+/* ── Home ── */
+#home-view { flex: 1; min-height: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; flex-shrink: 0; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 16px; }
+.kpi-lbl { font-size: 11px; color: var(--muted); }
+.kpi-val { font-size: 24px; font-weight: 700; line-height: 1.1; }
+.kpi-sub { font-size: 11px; color: var(--faint); margin-top: 2px; }
+.kpi-sub.warn { color: #854F0B; }
+.home-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 300px; gap: 10px; }
+.cards { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.card { flex: 1; display: flex; text-align: left; font: inherit; color: inherit; cursor: pointer; overflow: hidden;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+        box-shadow: 0 1px 4px rgba(0,0,0,.06); transition: transform .15s, box-shadow .15s; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+.card-side { width: 96px; flex-shrink: 0; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
+.card-side b { font-size: 26px; font-weight: 900; opacity: .9; }
+.card-side span { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; opacity: .6; text-align: center; }
+.card.excl .card-side { background: var(--excl); }
+.card.erad .card-side { background: var(--erad); }
+.card.prog .card-side { background: var(--prog); }
+.card-body { flex: 1; min-width: 0; padding: 12px 18px; display: flex; align-items: center; gap: 18px; }
+.card-text { flex: 1; min-width: 0; }
+.card-text h3 { font-size: 14px; margin-bottom: 4px; }
+.card-text p { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.card-text i { font-size: 11.5px; color: var(--faint); }
+.nums { display: flex; gap: 18px; flex-shrink: 0; }
+.num { text-align: center; font-size: 11px; color: var(--faint); }
+.num strong { display: block; font-size: 34px; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums; }
+.feed { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.feed-hd { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; }
+.feed-hd span { font-weight: 400; font-size: 11px; color: var(--faint); }
+.feed-list { overflow-y: auto; flex: 1; }
+.fi { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 9px; align-items: flex-start; }
+.fi-ic { width: 26px; height: 26px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; }
+.fi-ic.excl { background: var(--excl-bg); color: var(--excl); }
+.fi-ic.erad { background: var(--erad-bg); color: var(--erad); }
+.fi-ic.prog { background: var(--prog-bg); color: var(--prog); }
+.fi-body { flex: 1; min-width: 0; }
+.fi-name { font-size: 12px; font-weight: 600; }
+.fi-meta, .fi-time { font-size: 11px; color: var(--muted); }
+.fi-time { color: var(--faint); white-space: nowrap; }
+.msg { padding: 2rem; text-align: center; color: var(--faint); font-size: 12px; }
+
+/* ── Programme view: panel + map ── */
+#prog-view { flex: 1; min-height: 0; display: flex; }
+#panel { width: 350px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px 16px; }
+#map { flex: 1; min-width: 0; position: relative; }
+.desc { font-size: 12px; color: var(--muted); line-height: 1.5; padding: 8px 12px; border-left: 4px solid var(--accent);
+        background: var(--accent-bg); border-radius: 4px; }
+.desc strong { color: var(--text); }
+.desc i { color: var(--faint); }
+#panel h2 { font-size: 13px; font-weight: 700; margin: 16px 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pstats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+.pstat { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 10px; }
+.pstat.wide { grid-column: 1 / -1; }
+.pstat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.pstat-val { font-size: 24px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pstat-val.small { font-size: 16px; }
+.pstat-sub { font-size: 11px; color: var(--faint); }
+.pstat-sub.hl { color: var(--accent); font-weight: 600; }
+.filters { display: grid; grid-template-columns: 110px 1fr; gap: 6px 8px; align-items: center; }
+.filters label { font-size: 13px; }
+.filters select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; background: #fff; width: 100%; }
+.filters select.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#reset { margin-top: 8px; font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 4px; cursor: pointer;
+         border: 1px solid var(--accent); color: var(--accent); background: #fff; }
+#reset:disabled { opacity: .4; cursor: default; }
+.bar-row { display: grid; grid-template-columns: 1fr 110px 34px; gap: 8px; align-items: center; font-size: 12.5px;
+           padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.bar-row:hover { background: var(--bg); }
+.bar-row.dim { opacity: .35; }
+.bar-row.sel { font-weight: 700; }
+.bar-track { height: 12px; background: var(--accent-bg); border-radius: 2px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent-bar); transition: width .25s; }
+.bar-n { text-align: right; font-variant-numeric: tabular-nums; }
+.note { font-size: 11.5px; color: var(--faint); line-height: 1.45; margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .top { flex-wrap: wrap; gap: 10px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .home-main { grid-template-columns: 1fr; }
+  .card-body { flex-direction: column; align-items: flex-start; }
+  #prog-view { flex-direction: column; }
+  #panel { width: 100%; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--border); }
+  #map { min-height: 50vh; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <div class="org">Horizons Regional Council · RPMP</div>
+    <div class="title">iNaturalist Observations</div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Programme">
+    <button class="tab"      role="tab" data-tab="home" aria-selected="true">Home</button>
+    <button class="tab excl" role="tab" data-tab="excl" aria-selected="false">Exclusion</button>
+    <button class="tab erad" role="tab" data-tab="erad" aria-selected="false">Eradication</button>
+    <button class="tab prog" role="tab" data-tab="prog" aria-selected="false">Progressive Containment</button>
+  </nav>
+  <div class="top-right">
+    <span id="updated"></span>
+    <span class="row"><span id="user"></span><button id="signout" hidden>Sign out</button></span>
+  </div>
+</header>
+
+<div id="status">Signing in…</div>
+
+<!-- Home: overview from dashboard_data.json -->
+<section id="home-view" hidden>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-lbl">Total observations</div><div class="kpi-val" id="k-total">—</div><div class="kpi-sub" id="k-total-sub"></div></div>
+    <div class="kpi"><div class="kpi-lbl">Last 7 days</div><div class="kpi-val" id="k-7d">—</div><div class="kpi-sub">recent observations</div></div>
+    <div class="kpi"><div class="kpi-lbl">New since last run</div><div class="kpi-val" id="k-new">—</div><div class="kpi-sub" id="k-new-sub"></div></div>
+    <div class="kpi"><div class="kpi-lbl">Species tracked</div><div class="kpi-val" id="k-sp">—</div><div class="kpi-sub">in programme lists</div></div>
+  </div>
+  <div class="home-main">
+    <div class="cards" id="cards"></div>
+    <div class="feed">
+      <div class="feed-hd">Recent activity <span id="feed-badge"></span></div>
+      <div class="feed-list" id="feed"><div class="msg">Loading…</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Programme tabs: panel + shared map -->
+<section id="prog-view" hidden>
+  <aside id="panel">
+    <div class="desc" id="p-desc"></div>
+
+    <div class="pstats">
+      <div class="pstat"><div class="pstat-lbl">Observations</div><div class="pstat-val" id="p-obs">—</div><div class="pstat-sub" id="p-obs-sub"></div></div>
+      <div class="pstat"><div class="pstat-lbl">Species observed</div><div class="pstat-val" id="p-sp">—</div><div class="pstat-sub" id="p-sp-sub"></div></div>
+      <div class="pstat" data-site><div class="pstat-lbl">In managed site</div><div class="pstat-val" id="p-in">—</div></div>
+      <div class="pstat" data-site><div class="pstat-lbl">Not in managed site</div><div class="pstat-val" id="p-out">—</div></div>
+      <div class="pstat wide"><div class="pstat-lbl">Most recent</div><div class="pstat-val small" id="p-recent">—</div><div class="pstat-sub hl" id="p-recent-sub"></div></div>
+    </div>
+
+    <h2>Filters</h2>
+    <div class="filters">
+      <label for="f-period">Observed</label>  <select id="f-period"></select>
+      <label for="f-species">Species</label>  <select id="f-species"></select>
+      <label for="f-area">Operating area</label> <select id="f-area"></select>
+      <label for="f-insite" data-site>In managed site</label>
+      <select id="f-insite" data-site><option value="">Any</option><option value="Y">Yes</option><option value="N">No</option></select>
+      <label for="f-zone" data-site>Zone</label>
+      <select id="f-zone" data-site><option value="">Any</option><option value="AMZ">AMZ</option><option value="GNPZ">GNPZ</option></select>
+    </div>
+    <button id="reset" disabled>Clear filters</button>
+
+    <h2>Observations by species</h2>
+    <div id="bars"></div>
+    <p class="note" id="p-note"></p>
+  </aside>
+  <div id="map"></div>
+</section>
+
+<script src="https://js.arcgis.com/4.30/"></script>
+<script>
+// ── Settings ────────────────────────────────────────────────────────────────
+// OAuth 2.0 client ID (user sign-in) from this page's own AGOL developer credentials item.
+// Not a secret. The item's redirect URL must be this page's GitHub Pages address.
+const APP_ID     = "8vDsAKoV1VNStxPh";
+const PORTAL_URL = "https://horizonsrc.maps.arcgis.com";
+const SHARING    = PORTAL_URL + "/sharing";
+
+// Same web map the Experience Builder app uses (styling and pop-ups come from it).
+const WEBMAP_ID   = "2be55f2df16f463099d0759845ab376f";
+// Hosted layer pushed by RPMP_iNat_PROD.py: 1 Exclusion, 2 Eradication, 3 Progressive Containment.
+const OBS_SERVICE = "https://services1.arcgis.com/VuN78wcRdq1Oj69W/arcgis/rest/services/iNat_RPMP_Observations/FeatureServer";
+const SITES_TITLE = "Biosecurity Pest Plant Sites – View Only";
+// Public summary written by iNat_Dashboard_Export.py (Home tab only).
+const DATA_URL    = "https://HorizonsRC.github.io/RPMP-iNaturalist/dashboard_data.json";
+
+const PROGS = {
+  excl: { name: "Exclusion", abbr: "EX", jsonKey: "exclusion", layerId: 1, layerTitle: "iNat Exclusion",
+          listSize: 13, siteFilters: false, gnpz: false,
+          aim: "Preventing the introduction of high-risk species not currently present in the region.",
+          species: "African Feathergrass, California Bulrush, Chilean Needle Grass, Heath Rush, Humped Bladderwort, Manchurian Wild Rice, Noogoora Burr, Common Reed, Saffron Thistle, Arrowhead, Sweet Pittosporum, Tussock Hawkweed",
+          codes: ["AFG","ARH","BLW","CBR","HER","MWR","NOG","PHG","SFT","SWP","THW"] },
+  erad: { name: "Eradication", abbr: "ER", jsonKey: "eradication", layerId: 2, layerTitle: "iNat Eradication",
+          listSize: 27, siteFilters: true, gnpz: false,
+          aim: "Detecting and removing all known infestations to prevent further establishment.",
+          species: "Alligator Weed, Blue Passionflower, Cathedral Bells, Chilean & Giant Rhubarb, Chinese Pennisetum, Climbing Alstroemeria, Climbing Spindleberry, Himalayan Balsam, Knotweed species, Nassella Tussock, Purple Loosestrife, Queensland Poplar, Black/Rum Cherry, Senegal Tea, Spartina species, Woolly Nightshade",
+          codes: ["ALW","BPF","CAL","CBS","CHR","CPS","CSB","HBA","KNW","NAS","PLS","QPL","RCY","SNT","SPT","WNS"] },
+  prog: { name: "Progressive Containment", abbr: "PC", jsonKey: "progressive_containment", layerId: 3, layerTitle: "iNat Progressive Containment",
+          listSize: 23, siteFilters: true, gnpz: true,
+          aim: "Reducing the distribution and density of established pest plants over time.",
+          species: "Banana Passionfruit, Boneseed, Darwin's Barberry, Evergreen Buckthorn, Grey Willow, Moth Plant, Old Man's Beard, Pest Conifers",
+          codes: ["BAP","BSD","CON","DBY","DMP","EBT","GWO","MPT","MTP","OMB","SCP"] }
+};
+
+// speciesName holds the BioS domain code (taxon_name_to_common in RPMP_iNat_PROD.py).
+const SPECIES = {
+  AFG: "African Feather Grass", ALW: "Alligator Weed", ARH: "Arrowhead", BAP: "Banana Passionfruit",
+  BLW: "Humped Bladderwort", BPF: "Blue Passionflower", BSD: "Boneseed", CAL: "Climbing Alstroemeria",
+  CBR: "California Bulrush", CBS: "Cathedral Bells", CHR: "Chilean Rhubarb", CON: "Contorta Pine",
+  CPS: "Chinese Pennisetum", CSB: "Climbing Spindleberry", DBY: "Darwin's Barberry", DMP: "Pinus uncinata",
+  EBT: "Evergreen Buckthorn", GWO: "Grey Willow", HBA: "Himalayan Balsam", HER: "Heath Rush",
+  KNW: "Knotweed", MFG: "Mexican Feather Grass", MPT: "Moth Plant", MTP: "Pinus mugo",
+  MWR: "Manchurian Wild Rice", NAS: "Nassella Tussock", NOG: "Noogoora Burr", OMB: "Old Man's Beard",
+  PHG: "Common Reed", PLS: "Purple Loosestrife", QPL: "Queensland Poplar", RCY: "Rum Cherry",
+  SCP: "Scots Pine", SFT: "Saffron Thistle", SNT: "Senegal Tea", SPT: "Spartina",
+  SWP: "Sweet Pittosporum", THW: "Tussock Hawkweed", WNS: "Woolly Nightshade"
+};
+const spLabel = c => SPECIES[c] || c || "Unknown";
+
+// Operating areas. The observations store domain codes (PN …), or the full name when the
+// OperatingAreas fallback was used; the Pest Plant Sites layer stores its own values (PalmNth …).
+// Each layer is filtered with its own values, so one choice filters both correctly.
+const AREAS = [
+  { label: "Horowhenua",       obs: ["HW", "Horowhenua"],       site: "Horowhenua" },
+  { label: "Ohura",            obs: ["OH", "Ohura"],            site: "Ohura" },
+  { label: "Palmerston North", obs: ["PN", "Palmerston North"], site: "PalmNth" },
+  { label: "Taihape",          obs: ["TH", "Taihape"],          site: "Taihape" },
+  { label: "Tararua",          obs: ["TR", "Tararua"],          site: "Tararua" },
+  { label: "Tongariro",        obs: ["TG", "Tongariro"],        site: "Tongariro" },
+  { label: "Whanganui",        obs: ["WH", "Whanganui"],        site: "Whanganui" }
+];
+const areaLabel = v => (AREAS.find(a => a.obs.includes(v)) || {}).label || v || "";
+
+// Observation period, from date_category (set by the pipeline at each run).
+// These are cumulative: "Last 30 days" includes the last 7 days.
+const PERIODS = [
+  { value: "7d",  label: "Last 7 days",       cats: ["Today", "Last 7 Days"] },
+  { value: "30d", label: "Last 30 days",      cats: ["Today", "Last 7 Days", "Last 30 Days"] },
+  { value: "3m",  label: "Last 3 months",     cats: ["Today", "Last 7 Days", "Last 30 Days", "Last 3 Months"] },
+  { value: "1y",  label: "Last year",         cats: ["Today", "Last 7 Days", "Last 30 Days", "Last 3 Months", "Last Year"] },
+  { value: "old", label: "Older than 1 year", cats: ["Older than 1 Year"] },
+  { value: "unk", label: "Unknown date",      cats: ["Unknown Date", "Invalid Date", "Future Date"] }
+];
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sq  = s => "'" + String(s).replace(/'/g, "''") + "'";
+const fmt = n => n == null ? "—" : Number(n).toLocaleString();
+
+require([
+  "esri/config",
+  "esri/identity/OAuthInfo",
+  "esri/identity/IdentityManager",
+  "esri/WebMap",
+  "esri/views/MapView",
+  "esri/layers/FeatureLayer",
+  "esri/widgets/Legend",
+  "esri/widgets/LayerList",
+  "esri/widgets/Expand",
+  "esri/widgets/Home"
+], (esriConfig, OAuthInfo, esriId, WebMap, MapView, FeatureLayer, Legend, LayerList, Expand, Home) => {
+
+  const $ = id => document.getElementById(id);
+  const statusEl = $("status");
+  const setStatus = msg => { statusEl.textContent = msg || ""; };
+
+  esriConfig.portalUrl = PORTAL_URL;
+
+  // Per-programme state: filter choices, all observation rows (attributes only), and
+  // the map layer that shows them.
+  const state = {};
+  for (const k in PROGS) state[k] = { f: { period: "", species: "", area: "", insite: "", zone: "" }, rows: null };
+
+  let current = null;
+  let data = null;            // dashboard_data.json
+  let view = null, webmap = null, sitesLayer = null;
+  const obsLayers = {};
+  const baseDef = new Map();  // layer → its definitionExpression from the web map
+
+  start().catch(err => { console.error(err); setStatus("Could not load the dashboard: " + (err.message || err)); });
+
+  async function start() {
+    if (!APP_ID) {
+      setStatus("Sign-in is not set up yet: this page needs its own AGOL developer credentials (APP_ID).");
+      return;
+    }
+    esriId.registerOAuthInfos([new OAuthInfo({ appId: APP_ID, portalUrl: PORTAL_URL, popup: false })]);
+    let cred;
+    try { cred = await esriId.checkSignInStatus(SHARING); }
+    catch { cred = await esriId.getCredential(SHARING); }   // goes to the Horizons sign-in page and back
+
+    $("user").textContent = cred.userId;
+    $("signout").hidden = false;
+    $("signout").addEventListener("click", () => { esriId.destroyCredentials(); location.reload(); });
+    setStatus("");
+
+    document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.tab; }));
+    window.addEventListener("hashchange", () => showTab(tabFromHash()));
+    wireFilters();
+
+    loadSummary();            // Home figures; runs alongside the first tab
+    showTab(tabFromHash());
+  }
+
+  function tabFromHash() {
+    const t = location.hash.replace("#", "");
+    return t in PROGS ? t : "home";
+  }
+
+  // ── Tabs ──────────────────────────────────────────────────────────────────
+  async function showTab(tab) {
+    current = tab;
+    document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+    document.body.className = tab === "home" ? "" : "t-" + tab;
+    $("home-view").hidden = tab !== "home";
+    $("prog-view").hidden = tab === "home";
+    document.title = (tab === "home" ? "" : PROGS[tab].name + " · ") + "RPMP iNaturalist Observations";
+    if (tab === "home") return;
+
+    const p = PROGS[tab];
+    $("p-desc").innerHTML = `<strong>${esc(p.name)}</strong>: ${esc(p.aim)}<br><i>${esc(p.species)}.</i>`;
+    document.querySelectorAll("[data-site]").forEach(el => { el.hidden = !p.siteFilters; });
+    $("p-note").textContent = p.gnpz
+      ? "Managed-site counts leave out observations in the GNPZ zone, as on the published dashboard. Click a species to filter by it; click a point on the map for its details."
+      : "Click a species to filter by it; click a point on the map for its details.";
+
+    try {
+      if (!state[tab].rows) {
+        setStatus(`Loading ${p.name} observations…`);
+        const layer = new FeatureLayer({ url: `${OBS_SERVICE}/${p.layerId}` });
+        await layer.load();
+        state[tab].rows = await queryAll(layer);
+        setStatus("");
+      }
+      if (current !== tab) return;   // user moved on while loading
+      fillFilterOptions(tab);
+      renderPanel(tab);
+      await ensureMap();
+      if (current !== tab) return;
+      applyMap(tab);
+    } catch (err) {
+      console.error(err);
+      setStatus(`Could not load ${p.name}: ` + (err.message || err));
+    }
+  }
+
+  async function queryAll(layer) {
+    const rows = [], page = 1000;
+    for (let start = 0; ; start += page) {
+      const res = await layer.queryFeatures({ where: "1=1", outFields: ["*"], returnGeometry: false,
+                                              orderByFields: [layer.objectIdField], start, num: page });
+      rows.push(...res.features.map(f => f.attributes));
+      if (res.features.length < page && !res.exceededTransferLimit) break;
+      if (!res.features.length) break;
+    }
+    return rows;
+  }
+
+  // ── Filters ───────────────────────────────────────────────────────────────
+  const FILTERS = { period: "f-period", species: "f-species", area: "f-area", insite: "f-insite", zone: "f-zone" };
+
+  function wireFilters() {
+    $("f-period").innerHTML = `<option value="">Any time</option>` +
+      PERIODS.map(o => `<option value="${o.value}">${esc(o.label)}</option>`).join("");
+    $("f-area").innerHTML = `<option value="">All areas</option>` +
+      AREAS.map(a => `<option value="${esc(a.label)}">${esc(a.label)}</option>`).join("");
+    for (const [key, id] of Object.entries(FILTERS)) {
+      $(id).addEventListener("change", e => { setFilter(key, e.target.value); });
+    }
+    $("reset").addEventListener("click", () => {
+      for (const key in FILTERS) state[current].f[key] = "";
+      syncFilterInputs(current); renderPanel(current); applyMap(current);
+    });
+  }
+
+  function setFilter(key, value) {
+    state[current].f[key] = value;
+    syncFilterInputs(current); renderPanel(current); applyMap(current);
+  }
+
+  function fillFilterOptions(tab) {
+    const seen = new Set(state[tab].rows.map(r => r.speciesName).filter(Boolean));
+    const codes = [...new Set([...PROGS[tab].codes, ...seen])].sort((a, b) => spLabel(a).localeCompare(spLabel(b)));
+    $("f-species").innerHTML = `<option value="">All species</option>` +
+      codes.map(c => `<option value="${esc(c)}">${esc(spLabel(c))}${seen.has(c) ? "" : " (none observed)"}</option>`).join("");
+    syncFilterInputs(tab);
+  }
+
+  function syncFilterInputs(tab) {
+    const f = state[tab].f;
+    let any = false;
+    for (const [key, id] of Object.entries(FILTERS)) {
+      const on = !!f[key] && (PROGS[tab].siteFilters || (key !== "insite" && key !== "zone"));
+      $(id).value = f[key];
+      $(id).classList.toggle("on", on);
+      any = any || on;
+    }
+    $("reset").disabled = !any;
+  }
+
+  // Where clause for an observation layer, and the same test in JS for the panel figures.
+  function obsWhere(tab, skipSpecies) {
+    const f = state[tab].f, p = PROGS[tab], parts = [];
+    if (f.period) parts.push(`date_category IN (${PERIODS.find(o => o.value === f.period).cats.map(sq).join(",")})`);
+    if (f.species && !skipSpecies) parts.push(`speciesName = ${sq(f.species)}`);
+    if (f.area) parts.push(`operatingArea IN (${AREAS.find(a => a.label === f.area).obs.map(sq).join(",")})`);
+    if (p.siteFilters && f.insite) parts.push(`is_in_site = ${sq(f.insite)}`);
+    if (p.siteFilters && f.zone) parts.push(`Designation = ${sq(f.zone)}`);
+    return parts.join(" AND ");
+  }
+  function obsMatch(tab, r, skipSpecies) {
+    const f = state[tab].f, p = PROGS[tab];
+    if (f.period && !PERIODS.find(o => o.value === f.period).cats.includes(r.date_category)) return false;
+    if (f.species && !skipSpecies && r.speciesName !== f.species) return false;
+    if (f.area && !AREAS.find(a => a.label === f.area).obs.includes(r.operatingArea)) return false;
+    if (p.siteFilters && f.insite && r.is_in_site !== f.insite) return false;
+    if (p.siteFilters && f.zone && r.Designation !== f.zone) return false;
+    return true;
+  }
+  // Pest Plant Sites follow the species and area choices, using the sites layer's own values.
+  function sitesWhere(tab) {
+    const f = state[tab].f, parts = [];
+    if (f.species) parts.push(`specieName = ${sq(f.species)}`);
+    if (f.area) parts.push(`OperatingArea = ${sq(AREAS.find(a => a.label === f.area).site)}`);
+    return parts.join(" AND ");
+  }
+
+  // ── Panel figures ─────────────────────────────────────────────────────────
+  function renderPanel(tab) {
+    const p = PROGS[tab], all = state[tab].rows;
+    const rows = all.filter(r => obsMatch(tab, r, false));
+
+    $("p-obs").textContent = fmt(rows.length);
+    $("p-obs-sub").textContent = rows.length === all.length ? "total recorded" : `of ${fmt(all.length)} recorded`;
+    const sp = new Set(rows.map(r => r.speciesName).filter(Boolean));
+    const listSize = data?.categories?.[p.jsonKey]?.species_in_list ?? p.listSize;
+    $("p-sp").textContent = fmt(sp.size);
+    $("p-sp-sub").textContent = `of ${listSize} in programme`;
+
+    if (p.siteFilters) {
+      const work = p.gnpz ? rows.filter(r => r.Designation !== "GNPZ") : rows;
+      $("p-in").textContent  = fmt(work.filter(r => r.is_in_site === "Y").length);
+      $("p-out").textContent = fmt(work.filter(r => r.is_in_site === "N").length);
+    }
+
+    let best = null, bestT = -Infinity;
+    for (const r of rows) { const t = obsTime(r.observed_on); if (t > bestT) { bestT = t; best = r; } }
+    if (best) {
+      $("p-recent").textContent = new Date(bestT).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" });
+      $("p-recent-sub").textContent = spLabel(best.speciesName) + (best.operatingArea ? " · " + areaLabel(best.operatingArea) : "");
+    } else {
+      $("p-recent").textContent = "—"; $("p-recent-sub").textContent = rows.length ? "no dates recorded" : "no observations";
+    }
+
+    // Species bars: every filter except species, so the other species stay visible (dimmed).
+    const counts = {};
+    all.filter(r => obsMatch(tab, r, true)).forEach(r => { const c = r.speciesName || "?"; counts[c] = (counts[c] || 0) + 1; });
+    const list = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const max = list.length ? list[0][1] : 1, sel = state[tab].f.species;
+    $("bars").innerHTML = list.length ? list.map(([c, n]) =>
+      `<div class="bar-row${sel ? (c === sel ? " sel" : " dim") : ""}" data-sp="${esc(c)}" title="${esc(c)}">
+         <span>${esc(spLabel(c))}</span>
+         <div class="bar-track"><div class="bar-fill" style="width:${(n / max * 100).toFixed(1)}%"></div></div>
+         <span class="bar-n">${n}</span></div>`).join("")
+      : `<div class="msg">No observations match these filters.</div>`;
+    $("bars").querySelectorAll(".bar-row").forEach(el => el.addEventListener("click", () => {
+      setFilter("species", state[tab].f.species === el.dataset.sp ? "" : el.dataset.sp);
+    }));
+  }
+
+  // observed_on may come back as a date (epoch ms) or as "YYYY-MM-DD" text.
+  function obsTime(v) {
+    if (v == null || v === "") return -Infinity;
+    if (typeof v === "number") return v;
+    const t = Date.parse(String(v).slice(0, 10) + "T00:00:00");
+    return isNaN(t) ? -Infinity : t;
+  }
+
+  // ── Map ───────────────────────────────────────────────────────────────────
+  async function ensureMap() {
+    if (view) return;
+    setStatus("Loading map…");
+    webmap = new WebMap({ portalItem: { id: WEBMAP_ID } });
+    view = new MapView({
+      container: "map", map: webmap,
+      constraints: { rotationEnabled: false },
+      popup: { dockEnabled: true, dockOptions: { buttonEnabled: false, breakpoint: false, position: "top-right" } }
+    });
+    await view.when();
+    await webmap.loadAll();
+
+    for (const k in PROGS) {
+      const p = PROGS[k];
+      obsLayers[k] = webmap.allLayers.find(l => l.type === "feature" &&
+        (l.title === p.layerTitle ||
+         (/iNat_RPMP_Observations\/FeatureServer/i.test(decodeURIComponent(l.url || "")) && l.layerId === p.layerId)));
+      if (!obsLayers[k]) console.warn("Observation layer not found in web map:", p.layerTitle);
+    }
+    sitesLayer = webmap.allLayers.find(l => l.type === "feature" && l.title === SITES_TITLE) || null;
+    if (!sitesLayer) console.warn("Pest Plant Sites layer not found in web map:", SITES_TITLE);
+    for (const l of [...Object.values(obsLayers), sitesLayer]) if (l) baseDef.set(l, l.definitionExpression || "");
+
+    view.ui.add(new Home({ view }), "top-left");
+    view.ui.add(new Expand({ view, content: new Legend({ view }), expandTooltip: "Legend", group: "tr" }), "top-left");
+    view.ui.add(new Expand({ view, content: new LayerList({ view }), expandTooltip: "Layers", group: "tr" }), "top-left");
+    setStatus("");
+  }
+
+  function withBase(layer, where) {
+    const base = baseDef.get(layer) || "";
+    if (base && where) return `(${base}) AND (${where})`;
+    return base || where || null;
+  }
+
+  // Show only the current programme's observations, filtered; filter the sites to match.
+  function applyMap(tab) {
+    if (!view) return;
+    view.closePopup?.();
+    for (const k in obsLayers) {
+      const l = obsLayers[k];
+      if (!l) continue;
+      l.visible = k === tab;
+      if (k === tab) {
+        for (let g = l.parent; g && g.type === "group"; g = g.parent) g.visible = true;
+        l.definitionExpression = withBase(l, obsWhere(tab, false));
+      }
+    }
+    if (sitesLayer) sitesLayer.definitionExpression = withBase(sitesLayer, sitesWhere(tab));
+  }
+
+  // ── Home ──────────────────────────────────────────────────────────────────
+  async function loadSummary() {
+    try {
+      const r = await fetch(DATA_URL + "?_=" + Date.now());
+      if (!r.ok) throw new Error(r.status);
+      data = await r.json();
+    } catch {
+      $("feed").innerHTML = `<div class="msg">Could not load the summary (dashboard_data.json).</div>`;
+      renderCards();
+      return;
+    }
+    if (data.last_updated) {
+      $("updated").textContent = "Updated " + new Date(data.last_updated).toLocaleString("en-NZ",
+        { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+    const db = data.date_breakdown || {};
+    $("k-total").textContent = fmt(data.total_observations);
+    $("k-total-sub").textContent = fmt(db.last_30_days || 0) + " in last 30 days";
+    $("k-7d").textContent = fmt(db.last_7_days || 0);
+    const nw = data.new_observations || 0;
+    $("k-new").textContent = fmt(nw);
+    $("k-new-sub").textContent = nw > 0 ? "since last pipeline run" : "none since last run";
+    $("k-new-sub").className = "kpi-sub" + (nw > 0 ? " warn" : "");
+    const cats = data.categories || {};
+    $("k-sp").textContent = fmt(Object.values(PROGS).reduce((s, p) => s + (cats[p.jsonKey]?.species_in_list || 0), 0));
+    renderCards();
+
+    const obs = data.recent_observations || [];
+    $("feed-badge").textContent = fmt(obs.length) + " recent";
+    $("feed").innerHTML = obs.length ? obs.map(o => {
+      const k = /erad/i.test(o.category) ? "erad" : /excl/i.test(o.category) ? "excl" : "prog";
+      return `<div class="fi"><div class="fi-ic ${k}">${PROGS[k].abbr}</div>
+        <div class="fi-body"><div class="fi-name">${esc(spLabel(o.species))}</div>
+        <div class="fi-meta">${esc(o.category || "")}${o.location ? " · " + esc(areaLabel(o.location)) : ""}</div></div>
+        <div class="fi-time">${esc(relTime(o.observed_on))}</div></div>`;
+    }).join("") : `<div class="msg">No recent observations</div>`;
+    if (current && current !== "home") renderPanel(current);   // species list sizes from the feed
+  }
+
+  function renderCards() {
+    const cats = data?.categories || {};
+    $("cards").innerHTML = Object.entries(PROGS).map(([k, p]) => {
+      const c = cats[p.jsonKey] || {};
+      const site = p.siteFilters
+        ? `<div class="num"><strong>${fmt(c.in_managed_site)}</strong>in managed sites</div>
+           <div class="num"><strong>${fmt(c.not_in_managed_site)}</strong>not in managed sites${p.gnpz ? "<br>(excl. GNPZ)" : ""}</div>` : "";
+      return `<button class="card ${k}" data-go="${k}">
+        <div class="card-side"><b>${p.abbr}</b><span>${esc(p.name)}</span></div>
+        <div class="card-body">
+          <div class="card-text"><h3>${esc(p.name)}</h3><p>${esc(p.aim)}<br><i>${esc(p.species)}</i></p></div>
+          <div class="nums"><div class="num"><strong>${fmt(c.count)}</strong>observations</div>
+            <div class="num"><strong>${fmt(c.species_in_list ?? p.listSize)}</strong>species listed</div>${site}</div>
+        </div></button>`;
+    }).join("");
+    $("cards").querySelectorAll(".card").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.go; }));
+  }
+
+  function relTime(s) {
+    if (!s) return "";
+    const d = new Date(s); if (isNaN(d)) return String(s).slice(0, 10);
+    const t = (Date.now() - d) / 1000;
+    if (t < 86400) return "today";
+    if (t < 604800) return Math.floor(t / 86400) + "d ago";
+    return d.toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
+  }
+});
+</script>
+</body>
+</html>

@@ -526,8 +526,16 @@ require([
   }
 
   // ── Map ───────────────────────────────────────────────────────────────────
-  async function ensureMap() {
-    if (view) return;
+  // Built once; every tab waits on the same promise.
+  let mapReady = null;
+  function ensureMap() {
+    return mapReady || (mapReady = buildMap().catch(err => { mapReady = null; throw err; }));
+  }
+
+  // Layer number from layerId, or from a URL ending in /FeatureServer/N (before the layer loads).
+  const layerNum = l => l.layerId ?? Number((decodeURIComponent(l.url || "").match(/FeatureServer\/(\d+)/) || [])[1]);
+
+  async function buildMap() {
     setStatus("Loading map…");
     webmap = new WebMap({ portalItem: { id: WEBMAP_ID } });
     view = new MapView({
@@ -536,23 +544,32 @@ require([
       popup: { dockEnabled: true, dockOptions: { buttonEnabled: false, breakpoint: false, position: "top-right" } }
     });
     await view.when();
-    await webmap.loadAll();
+    // A web map layer that fails to load (e.g. "Invalid URL") must not stop the page:
+    // the observation and sites layers are found and filtered either way.
+    try { await webmap.loadAll(); }
+    catch (err) { console.warn("A web map layer did not load:", err); }
 
     for (const k in PROGS) {
       const p = PROGS[k];
       obsLayers[k] = webmap.allLayers.find(l => l.type === "feature" &&
         (l.title === p.layerTitle ||
-         (/iNat_RPMP_Observations\/FeatureServer/i.test(decodeURIComponent(l.url || "")) && l.layerId === p.layerId)));
-      if (!obsLayers[k]) console.warn("Observation layer not found in web map:", p.layerTitle);
+         (/iNat_RPMP_Observations\/FeatureServer/i.test(decodeURIComponent(l.url || "")) && layerNum(l) === p.layerId)));
     }
     sitesLayer = webmap.allLayers.find(l => l.type === "feature" && l.title === SITES_TITLE) || null;
-    if (!sitesLayer) console.warn("Pest Plant Sites layer not found in web map:", SITES_TITLE);
     for (const l of [...Object.values(obsLayers), sitesLayer]) if (l) baseDef.set(l, l.definitionExpression || "");
 
     view.ui.add(new Home({ view }), "top-left");
     view.ui.add(new Expand({ view, content: new Legend({ view }), expandTooltip: "Legend", group: "tr" }), "top-left");
     view.ui.add(new Expand({ view, content: new LayerList({ view }), expandTooltip: "Layers", group: "tr" }), "top-left");
-    setStatus("");
+
+    const missing = Object.keys(PROGS).filter(k => !obsLayers[k]).map(k => PROGS[k].layerTitle);
+    if (!sitesLayer) missing.push(SITES_TITLE);
+    if (missing.length) {
+      console.warn("Layers not found in the web map:", missing, webmap.allLayers.map(l => `${l.type} | ${l.title} | ${l.url}`).toArray());
+      setStatus("The map can't filter these layers (not found in the web map): " + missing.join(", "));
+    } else {
+      setStatus("");
+    }
   }
 
   function withBase(layer, where) {

@@ -1,7 +1,7 @@
 # RPMP iNaturalist Dashboard
 
-Repository supporting the **RPMP iNaturalist Dashboard** on AGOL Experience Builder.  
-Contains Python pipelines for extracting and processing iNaturalist observations, automated data exports, and HTML files embedded in the dashboard interface.
+Repository supporting the **RPMP iNaturalist Dashboard**, a standalone web page registered in ArcGIS Online as a Web Mapping Application (it replaced the earlier Experience Builder app in December 2026).  
+Contains the Python pipelines that extract and process iNaturalist observations, the automated data export, and (on the `gh-pages` branch) the dashboard page itself.
 
 ---
 
@@ -17,7 +17,7 @@ This repo automates the process of:
 4. **Intersecting** Eradication and Progressive Containment observations against managed pest plant sites to flag whether each observation falls within an existing managed site
 5. **Exporting** the results to an internal GDB and pushing them to ArcGIS Online (AGOL)
 6. **Sending email alerts** to field staff when new priority observations are recorded
-7. **Updating a JSON file** (`dashboard_data.json`) that feeds the embedded HTML dashboard in AGOL Experience Builder
+7. **Updating a JSON file** (`dashboard_data.json`) that feeds the summary figures on the dashboard's Home tab
 
 ---
 
@@ -40,10 +40,10 @@ RPMP-iNaturalist/
 └── README.md
 ```
 
-> **Note:** The published site — the `html/` widgets and the auto-updated
-> `dashboard_data.json` — lives on the **`gh-pages`** branch, not `main`. The
+> **Note:** The published site (the dashboard page in `html/` and the auto-updated
+> `dashboard_data.json`) lives on the **`gh-pages`** branch, not `main`. The
 > dashboard export pushes the JSON there via a git worktree. See
-> [HTML Dashboard Files](#html-dashboard-files) below.
+> [The Dashboard](#the-dashboard-rpmp-dashboardhtml) below.
 
 ---
 
@@ -176,7 +176,7 @@ uncategorised observations, or as a periodic audit.
 - Parses the most recent pipeline log to extract run status (AGOL update, email alerts, warnings)
 - Optionally queries AGOL directly for live feature counts as a cross-check
 - Builds `dashboard_data.json` with observation counts, date breakdowns, species breakdowns, and recent activity
-- Commits and pushes `dashboard_data.json` to the **`gh-pages`** branch (via a git worktree at `D:\Scripts\iNaturalist-pages`) so the embedded HTML dashboard can fetch it
+- Commits and pushes `dashboard_data.json` to the **`gh-pages`** branch (via a git worktree at `D:\Scripts\iNaturalist-pages`) so the dashboard's Home tab can fetch it
 
 **Schedule:** Run via Task Scheduler a few minutes after `RPMP_iNat_PROD.py` completes.
 
@@ -214,7 +214,7 @@ All sensitive values (API keys, passwords, email addresses, file paths) are stor
 | What | Where |
 |------|-------|
 | iNaturalist Client ID & Secret | `config.py` → `INAT_CLIENT_ID`, `INAT_CLIENT_SECRET` |
-| AGOL username & password | `config.py` → `AGOL_USERNAME`, `AGOL_PASSWORD` |
+| AGOL sign-in | The pipeline uses the signed-in **ArcGIS Pro** session (`GIS("pro")`), which must be the service owner set in `config.py` → `AGOL_EXPECTED_USERNAME`. (`AGOL_USERNAME`/`AGOL_PASSWORD` are not used: the org signs in with SSO.) |
 | Internal network paths | `config.py` → `GDB_SMU_PATH`, `SDE_PATH`, `OUTPUT_GDB`, etc. |
 | SMTP server & sender email | `config.py` → `SMTP_SERVER`, `SENDER_EMAIL`, `SENDER_NAME` |
 | Staff email addresses | `config.py` → `STAFF_EMAILS` |
@@ -225,20 +225,39 @@ Contact the Biodiversity team for credentials if you don't have them.
 
 ---
 
-## HTML Dashboard Files
+## The Dashboard (`rpmp-dashboard.html`)
 
-The HTML files embedded as iframes in the AGOL Experience Builder dashboard live on the
-**`gh-pages`** branch (the published site), alongside `dashboard_data.json`. They are
-hosted via GitHub Pages at:
+The dashboard is a single web page built with the ArcGIS Maps SDK for JavaScript (4.30). It replaced the Experience Builder app in December 2026.
 
-```
-https://HorizonsRC.github.io/RPMP-iNaturalist/html/[filename].html
-```
+| | |
+|---|---|
+| Page | `https://horizonsrc.github.io/RPMP-iNaturalist/html/rpmp-dashboard.html` |
+| Source | `gh-pages` branch → `html/rpmp-dashboard.html` |
+| AGOL item | Web Mapping Application item pointing at the page URL, shared with the Biosecurity Pest Plants group |
+| Web map | `2be55f2df16f463099d0759845ab376f` (observations, managed sites, land parcels, PC containment zones) |
+| Sign-in | OAuth via an AGOL **Developer credentials** item (client ID `APP_ID` in the page; redirect URL = the page URL). The client ID is not a secret. |
+
+**What it does:**
+- **Home tab:** summary figures and programme cards from `dashboard_data.json`, plus a *Recent sightings* photo gallery queried live from the observations service. Clicking a photo opens that observation on the map.
+- **Programme tabs** (Exclusion / Eradication / Progressive Containment): a filter panel (period, species, operating area, in managed site, zone), the map, and a details panel for whatever is clicked. Filters apply to both the map and the panel figures. Only observations, managed sites, PC zones and land parcels are clickable.
+- **Map layer toggles:** land parcels (off by default; they only draw at city scale) and PC containment zones (show the zone layer for the species picked in the Species filter).
+- A **? Help** button in the header explains how to use it.
+
+**Access and security:** the repo and the page are public, but the page holds no data. Everything loads from AGOL after a Horizons sign-in, so **what people can see is controlled by the sharing on the web map and its layers**, not by the AGOL app item. Never put site names, locations or other data into the HTML.
+
+**Pop-ups** come from the web map (Arcade in Map Viewer). Edit them there, not in the page.
+
+**Things that can break it:**
+- **Changing the web map.** The page finds observation layers by title or service URL; the managed sites layer by its fields (`specieName`, `OperatingArea`); land parcels by the `VnzLand` field or a group titled "Land Parcels…"; and PC zones by a group titled "Progressive Containment Zone…" containing layers titled "Progressive Containment Zones - &lt;species&gt;". Renaming those will stop the related filter or toggle working.
+- **Moving the page URL.** Update the redirect URL on the Developer credentials item and the URL on the AGOL app item.
+- **Adding a species.** As well as the pipeline mappings, update `SPECIES` (code → label), the programme's `species` text and `listSize` in `PROGS`, and for PC species `ZONE_NAMES`.
+
+**Other files on `gh-pages`:** the older `html/*.html` widgets were iframes for the Experience Builder app. They can be removed once that app is retired.
 
 GitHub Pages serves this repo from the **`gh-pages`** branch, root folder
-(Settings → Pages → Source: Deploy from a branch → `gh-pages` / `/ (root)`).
+(Settings → Pages → Source: Deploy from a branch → `gh-pages` / `/ (root)`). Changes can take a few minutes to appear; hard-refresh (Ctrl+F5) to see them.
 
-**Editing the dashboard HTML:** work in the gh-pages worktree at
+**Editing the dashboard:** work in the gh-pages worktree at
 `D:\Scripts\iNaturalist-pages\html\` and commit/push from there — `main` does not
 contain the HTML. The worktree was created with
 `git worktree add --orphan -b gh-pages D:\Scripts\iNaturalist-pages`.

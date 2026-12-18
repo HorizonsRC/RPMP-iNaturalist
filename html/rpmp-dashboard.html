@@ -68,8 +68,27 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 .kpi-sub { font-size: 11px; color: var(--faint); margin-top: 2px; }
 .kpi-sub.warn { color: #854F0B; }
 .home-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 300px; gap: 10px; }
+.home-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
 /* Programme cards: side by side, sized to their content (no stretching) */
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; align-content: start; min-height: 0; overflow-y: auto; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; align-content: start; flex-shrink: 0; }
+/* Recent sightings: photo grid filling the space under the cards */
+.gallery-wrap { flex: 1; min-height: 220px; display: flex; flex-direction: column; background: var(--surface);
+                border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px 14px; }
+.gallery-hd { font-size: 13px; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+.gallery-hd span { font-size: 11px; font-weight: 400; color: var(--faint); }
+.gallery { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+           grid-auto-rows: max-content; gap: 10px; }
+.ph { position: relative; display: block; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
+      background: #ddd; cursor: pointer; font: inherit; }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
+.ph:hover img { transform: scale(1.05); }
+.ph-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 9px 7px; text-align: left; color: #fff; font-size: 11.5px;
+          background: linear-gradient(transparent, rgba(0,0,0,.75)); }
+.ph-cap b { display: block; font-size: 13px; }
+.ph-badge { position: absolute; top: 6px; left: 6px; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; color: #fff; }
+.ph-badge.excl { background: var(--excl); }
+.ph-badge.erad { background: var(--erad); }
+.ph-badge.prog { background: var(--prog); }
 .card { display: flex; flex-direction: column; text-align: left; font: inherit; color: inherit; cursor: pointer; overflow: hidden; padding: 0;
         background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
         box-shadow: 0 1px 4px rgba(0,0,0,.06); transition: transform .15s, box-shadow .15s; }
@@ -196,7 +215,13 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
     <div class="kpi"><div class="kpi-lbl">Species tracked</div><div class="kpi-val" id="k-sp">—</div><div class="kpi-sub">in programme lists</div></div>
   </div>
   <div class="home-main">
-    <div class="cards" id="cards"></div>
+    <div class="home-left">
+      <div class="cards" id="cards"></div>
+      <div class="gallery-wrap">
+        <div class="gallery-hd">Recent sightings <span>Click a photo to see it on the map</span></div>
+        <div class="gallery" id="gallery"><div class="msg">Loading photos…</div></div>
+      </div>
+    </div>
     <div class="feed">
       <div class="feed-hd">Recent activity <span id="feed-badge"></span></div>
       <div class="feed-list" id="feed"><div class="msg">Loading…</div></div>
@@ -362,6 +387,7 @@ require([
   let view = null, webmap = null, sitesLayer = null, features = null;
   let parcelLayers = [];
   let zoneGroup = null, zoneLayers = [];
+  let pendingOpen = null;     // { tab, oid }: observation to show once its tab and map are ready
   const obsLayers = {};
   const baseDef = new Map();  // layer → its definitionExpression from the web map
 
@@ -387,6 +413,10 @@ require([
     wireFilters();
 
     loadSummary();            // Home figures; runs alongside the first tab
+    loadGallery().catch(err => {
+      console.warn("Recent sightings failed:", err);
+      $("gallery").innerHTML = `<div class="msg">Could not load photos.</div>`;
+    });
     showTab(tabFromHash());
   }
 
@@ -427,6 +457,10 @@ require([
       await ensureMap();
       if (current !== tab) return;
       applyMap(tab);
+      if (pendingOpen && pendingOpen.tab === tab) {
+        const { oid } = pendingOpen; pendingOpen = null;
+        focusObservation(tab, oid).catch(err => console.warn("Could not open observation:", err));
+      }
     } catch (err) {
       console.error(err);
       setStatus(`Could not load ${p.name}: ` + (err.message || err));
@@ -797,6 +831,58 @@ require([
         </div></button>`;
     }).join("");
     $("cards").querySelectorAll(".card").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.go; }));
+  }
+
+  // ── Recent sightings (Home) ──────────────────────────────────────────────
+  // The 12 most recent observations with a photo, across all programmes.
+  async function loadGallery() {
+    const hasPhoto = "photoURL_1 IS NOT NULL AND photoURL_1 <> ''";
+    const lists = await Promise.all(Object.entries(PROGS).map(async ([k, p]) => {
+      const layer = new FeatureLayer({ url: `${OBS_SERVICE}/${p.layerId}` });
+      await layer.load();
+      const res = await layer.queryFeatures({
+        where: hasPhoto, returnGeometry: false, num: 12, orderByFields: ["observed_on DESC"],
+        outFields: [layer.objectIdField, "speciesName", "observed_on", "operatingArea", "photoURL_1"]
+      });
+      return res.features.map(f => ({ tab: k, oid: f.attributes[layer.objectIdField], a: f.attributes }));
+    }));
+    const items = lists.flat().sort((x, y) => obsTime(y.a.observed_on) - obsTime(x.a.observed_on)).slice(0, 12);
+    if (!items.length) { $("gallery").innerHTML = `<div class="msg">No photos yet.</div>`; return; }
+
+    $("gallery").innerHTML = items.map(it => {
+      const full = String(it.a.photoURL_1);
+      const medium = full.replace(/\/original\./, "/medium.");   // smaller iNaturalist size, faster to load
+      const t = obsTime(it.a.observed_on);
+      const date = t > -Infinity ? new Date(t).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" }) : "";
+      return `<button class="ph" data-tab="${it.tab}" data-oid="${esc(it.oid)}" title="Show on the map">
+        <img src="${esc(medium)}" data-full="${esc(full)}" alt="${esc(spLabel(it.a.speciesName))}" loading="lazy">
+        <span class="ph-badge ${it.tab}">${PROGS[it.tab].abbr}</span>
+        <span class="ph-cap"><b>${esc(spLabel(it.a.speciesName))}</b>${esc(date)}${it.a.operatingArea ? " · " + esc(areaLabel(it.a.operatingArea)) : ""}</span>
+      </button>`;
+    }).join("");
+    // If the medium size isn't available, fall back to the original photo.
+    $("gallery").querySelectorAll("img").forEach(img => img.addEventListener("error", () => {
+      if (img.src !== img.dataset.full) img.src = img.dataset.full;
+    }, { once: true }));
+    $("gallery").querySelectorAll(".ph").forEach(b => b.addEventListener("click", () => {
+      const tab = b.dataset.tab;
+      for (const key in FILTERS) state[tab].f[key] = "";      // make sure no filter hides it
+      pendingOpen = { tab, oid: Number(b.dataset.oid) };
+      location.hash = tab;                                      // showTab() then opens it
+    }));
+  }
+
+  // Zoom to one observation and show its details in the panel.
+  async function focusObservation(tab, oid) {
+    const l = obsLayers[tab];
+    if (!l || !view) return;
+    const res = await l.queryFeatures({ objectIds: [oid], outFields: ["*"], returnGeometry: true,
+                                        outSpatialReference: view.spatialReference });
+    const f = res.features[0];
+    if (!f) return;
+    f.layer = l; f.popupTemplate = l.popupTemplate;
+    await view.goTo({ target: f.geometry, zoom: 15 });
+    features.open({ features: [f], location: f.geometry });
   }
 
   function relTime(s) {

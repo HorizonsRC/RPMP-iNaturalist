@@ -221,7 +221,7 @@ All sensitive values (API keys, passwords, email addresses, file paths) are stor
 | Area-to-staff mapping | `config.py` → `AREA_TO_STAFF` |
 
 To set up on a new machine, copy `config.example.py` to `config.py` and fill in the values.  
-Contact the Biodiversity team for credentials if you don't have them.
+Contact the Biodata Information Advisor for credentials if you don't have them.
 
 ---
 
@@ -267,6 +267,6 @@ contain the HTML. The worktree was created with
 ## Maintainer
 
 **Biodata Information Advisor — Horizons Regional Council**  
-For questions about the pipeline, contact the Biosecurity/Biodiversity GIS team.
+For questions about the pipeline or the dashboard, contact the Biodata Information Advisor.
 
 If you are setting this up after a staff change, see the Setup section above and request credentials from your manager or IT.

@@ -37,44 +37,58 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
        background: var(--bg); display: flex; flex-direction: column; overflow: hidden; }
 
 /* ── Header and tabs ── */
-.top { background: var(--dark); color: #fff; padding: 10px 20px; display: flex; align-items: center; gap: 24px; flex-shrink: 0; }
-.org { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.4); }
-.title { font-size: 19px; font-weight: 700; letter-spacing: -.2px; }
-.tabs { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
-.tab { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 20px; cursor: pointer;
+.top { background: var(--dark); color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 32px; flex-shrink: 0; }
+.org { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.4); margin-bottom: 2px; }
+.title { font-size: 23px; font-weight: 700; letter-spacing: -.2px; }
+.tabs { display: flex; gap: 8px; flex: 1; flex-wrap: wrap; }
+.tab { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 18px; border-radius: 22px; cursor: pointer;
        color: rgba(255,255,255,.75); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
 .tab:hover { background: rgba(255,255,255,.16); }
 .tab[aria-selected="true"] { background: #fff; color: var(--dark); border-color: #fff; }
 .tab.excl[aria-selected="true"] { color: var(--excl); }
 .tab.erad[aria-selected="true"] { color: var(--erad); }
 .tab.prog[aria-selected="true"] { color: var(--prog); }
-.top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 11px; color: rgba(255,255,255,.45); flex-shrink: 0; }
+.top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; font-size: 12px; color: rgba(255,255,255,.45); flex-shrink: 0; }
 .top-right .row { display: flex; gap: 8px; align-items: center; }
-#signout { font: inherit; font-size: 11px; color: rgba(255,255,255,.7); background: none; border: 1px solid rgba(255,255,255,.2);
-           border-radius: 12px; padding: 1px 8px; cursor: pointer; }
-#signout:hover { background: rgba(255,255,255,.1); }
+#signout, #help-btn { font: inherit; font-size: 12px; color: rgba(255,255,255,.75); background: none; border: 1px solid rgba(255,255,255,.22);
+           border-radius: 12px; padding: 2px 10px; cursor: pointer; }
+#signout:hover, #help-btn:hover { background: rgba(255,255,255,.12); }
+#help-btn { font-weight: 700; color: #fff; }
 
-#status { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: 90%;
+/* Help: how to use the dashboard */
+#help { margin: auto; width: min(760px, 92vw); max-height: 86vh; border: 0; border-radius: 14px; padding: 0;
+        box-shadow: 0 10px 40px rgba(0,0,0,.3); color: var(--text); }
+#help::backdrop { background: rgba(0,0,0,.45); }
+.help-hd { position: sticky; top: 0; background: var(--dark); color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+.help-hd h2 { font-size: 17px; }
+.help-hd button { font: inherit; font-size: 20px; line-height: 1; color: #fff; background: none; border: 0; cursor: pointer; padding: 2px 6px; }
+.help-body { padding: 6px 22px 20px; font-size: 13.5px; line-height: 1.55; }
+.help-body h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 0 6px; }
+.help-body ul { padding-left: 20px; }
+.help-body li { margin: 3px 0; }
+.help-body .tip { margin-top: 16px; padding: 10px 12px; background: var(--bg); border-radius: 8px; font-size: 12.5px; color: var(--muted); }
+
+#status { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: 90%;
           background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 16px;
           box-shadow: 0 2px 10px rgba(0,0,0,.15); }
 #status:empty { display: none; }
 
 /* ── Home ── */
-#home-view { flex: 1; min-height: 0; padding: 14px 20px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; flex-shrink: 0; }
+#home-view { flex: 1; min-height: 0; padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; overflow: auto; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; flex-shrink: 0; }
 .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 16px; }
 .kpi-lbl { font-size: 11px; color: var(--muted); }
 .kpi-val { font-size: 24px; font-weight: 700; line-height: 1.1; }
 .kpi-sub { font-size: 11px; color: var(--faint); margin-top: 2px; }
 .kpi-sub.warn { color: #854F0B; }
 .home-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }
-.home-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.home-left { display: flex; flex-direction: column; gap: 22px; min-height: 0; overflow-y: auto; }
 /* Programme cards: side by side, sized to their content (no stretching) */
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; align-content: start; flex-shrink: 0; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; align-content: start; flex-shrink: 0; }
 /* Recent sightings: photo grid filling the space under the cards */
 .gallery-wrap { flex: 1; min-height: 220px; display: flex; flex-direction: column; background: var(--surface);
-                border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px 14px; }
-.gallery-hd { font-size: 13px; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+                border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 16px; }
+.gallery-hd { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
 .gallery-hd span { font-size: 11px; font-weight: 400; color: var(--faint); }
 .gallery { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
            grid-auto-rows: max-content; gap: 10px; }
@@ -187,9 +201,49 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
   </nav>
   <div class="top-right">
     <span id="updated"></span>
-    <span class="row"><span id="user"></span><button id="signout" hidden>Sign out</button></span>
+    <span class="row"><span id="user"></span><button id="help-btn" title="How to use this dashboard">? Help</button><button id="signout" hidden>Sign out</button></span>
   </div>
 </header>
+
+<dialog id="help" aria-labelledby="help-title">
+  <div class="help-hd"><h2 id="help-title">How to use this dashboard</h2><button id="help-close" aria-label="Close help">&times;</button></div>
+  <div class="help-body">
+    <p>This dashboard shows pest-plant sightings from the Horizons RPMP iNaturalist project, alongside Horizons managed pest-plant sites. Observations are refreshed twice a day (about 5 am and 5 pm).</p>
+
+    <h3>Home</h3>
+    <ul>
+      <li>The top row gives overall totals across all three programmes.</li>
+      <li>Each programme card shows its observation count, how many fall inside or outside managed sites, and its most observed species. Click a card to open that programme's map.</li>
+      <li><b>Recent sightings</b> shows the latest observations that have a photo. Click a photo to jump to that observation on the map with its details open.</li>
+    </ul>
+
+    <h3>Programme tabs (Exclusion, Eradication, Progressive Containment)</h3>
+    <ul>
+      <li>Each tab has a filter panel on the left, the map in the middle, and a details panel on the right that opens when you click something on the map.</li>
+      <li>The figures and species chart in the left panel update with your filters.</li>
+    </ul>
+
+    <h3>Filters</h3>
+    <ul>
+      <li><b>Observed</b>: limit to a time window, such as the last 30 days. Each window includes the shorter ones.</li>
+      <li><b>Species</b>: show one species. You can also click a species bar in the chart to select it, and click it again to clear it.</li>
+      <li><b>Operating area</b>: show one operating area. Managed sites on the map filter to the same area.</li>
+      <li><b>In managed site</b> and <b>Zone</b> (where shown): show only observations inside or outside a managed site, or in an AMZ or GNPZ zone.</li>
+      <li>Filters apply to both the map and the panel figures. <b>Clear filters</b> resets them. Each tab remembers its own filters.</li>
+    </ul>
+
+    <h3>Map</h3>
+    <ul>
+      <li>Drag to pan, scroll or use <b>+ / −</b> to zoom. The house button returns to the full region.</li>
+      <li>The buttons under it open the <b>Legend</b> and the <b>Layers</b> list (to turn layers on or off).</li>
+      <li>Click an observation, managed site, containment zone or land parcel to see its details in the right-hand panel. If several things overlap, use the arrows in the panel to step through them. Site inspection records can be opened from a site's details.</li>
+      <li><b>Land parcels</b> (tick box under Map layers): off by default. Parcels only draw when you are zoomed in close, so zoom in if nothing appears.</li>
+      <li><b>Containment zones</b> (Progressive Containment only): tick the box, then pick a species in the Species filter to show that species' AMZ and GNPZ zones. Changing the species swaps the zones shown.</li>
+    </ul>
+
+    <div class="tip">Observation data comes from iNaturalist and is categorised automatically. A location may be approximate if the observer obscured it.</div>
+  </div>
+</dialog>
 
 <div id="status">Signing in…</div>
 
@@ -355,6 +409,11 @@ require([
 ], (esriConfig, OAuthInfo, esriId, WebMap, MapView, FeatureLayer, Legend, LayerList, Expand, Home, Features, reactiveUtils) => {
 
   const $ = id => document.getElementById(id);
+
+  // Help: opens over the page; closes with ×, Esc, or a click outside it.
+  $("help-btn").addEventListener("click", () => $("help").showModal());
+  $("help-close").addEventListener("click", () => $("help").close());
+  $("help").addEventListener("click", e => { if (e.target === $("help")) $("help").close(); });
   const statusEl = $("status");
   const setStatus = msg => { statusEl.textContent = msg || ""; };
 

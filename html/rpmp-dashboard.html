@@ -68,25 +68,36 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 .kpi-sub { font-size: 11px; color: var(--faint); margin-top: 2px; }
 .kpi-sub.warn { color: #854F0B; }
 .home-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 300px; gap: 10px; }
-.cards { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.card { flex: 1; display: flex; text-align: left; font: inherit; color: inherit; cursor: pointer; overflow: hidden;
-        background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+/* Programme cards: side by side, sized to their content (no stretching) */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; align-content: start; min-height: 0; overflow-y: auto; }
+.card { display: flex; flex-direction: column; text-align: left; font: inherit; color: inherit; cursor: pointer; overflow: hidden; padding: 0;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
         box-shadow: 0 1px 4px rgba(0,0,0,.06); transition: transform .15s, box-shadow .15s; }
 .card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,.1); }
-.card-side { width: 96px; flex-shrink: 0; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
-.card-side b { font-size: 26px; font-weight: 900; opacity: .9; }
-.card-side span { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; opacity: .6; text-align: center; }
-.card.excl .card-side { background: var(--excl); }
-.card.erad .card-side { background: var(--erad); }
-.card.prog .card-side { background: var(--prog); }
-.card-body { flex: 1; min-width: 0; padding: 12px 18px; display: flex; align-items: center; gap: 18px; }
-.card-text { flex: 1; min-width: 0; }
-.card-text h3 { font-size: 14px; margin-bottom: 4px; }
-.card-text p { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
-.card-text i { font-size: 11.5px; color: var(--faint); }
-.nums { display: flex; gap: 18px; flex-shrink: 0; }
-.num { text-align: center; font-size: 11px; color: var(--faint); }
-.num strong { display: block; font-size: 34px; color: var(--text); line-height: 1; font-variant-numeric: tabular-nums; }
+.card-top { color: #fff; padding: 10px 14px; display: flex; align-items: baseline; gap: 10px; }
+.card-top b { font-size: 20px; font-weight: 900; opacity: .9; }
+.card-top span { font-size: 14px; font-weight: 700; }
+.card.excl .card-top { background: var(--excl); }
+.card.erad .card-top { background: var(--erad); }
+.card.prog .card-top { background: var(--prog); }
+.card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.card-aim { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
+.num { font-size: 11px; color: var(--faint); line-height: 1.3; }
+.num strong { display: block; font-size: 26px; color: var(--text); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.top-hd { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; }
+.top-row { display: grid; grid-template-columns: 1fr 90px 32px; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; }
+.top-track { height: 9px; background: #eee; border-radius: 2px; overflow: hidden; }
+.top-fill { height: 100%; }
+.card.excl .top-fill { background: var(--excl-bar); }
+.card.erad .top-fill { background: var(--erad-bar); }
+.card.prog .top-fill { background: var(--prog-bar); }
+.top-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.card-species { font-size: 11.5px; color: var(--faint); font-style: italic; line-height: 1.45; }
+.card-go { margin-top: auto; font-size: 12px; font-weight: 700; }
+.card.excl .card-go { color: var(--excl); }
+.card.erad .card-go { color: var(--erad); }
+.card.prog .card-go { color: var(--prog); }
 .feed { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .feed-hd { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; }
 .feed-hd span { font-weight: 400; font-size: 11px; color: var(--faint); }
@@ -147,7 +158,7 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
   .top { flex-wrap: wrap; gap: 10px; }
   .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .home-main { grid-template-columns: 1fr; }
-  .card-body { flex-direction: column; align-items: flex-start; }
+  .cards { grid-template-columns: 1fr; }
   #prog-view { flex-direction: column; }
   #panel { width: 100%; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--border); }
   #map { min-height: 50vh; }
@@ -766,13 +777,23 @@ require([
       const c = cats[p.jsonKey] || {};
       const site = p.siteFilters
         ? `<div class="num"><strong>${fmt(c.in_managed_site)}</strong>in managed sites</div>
-           <div class="num"><strong>${fmt(c.not_in_managed_site)}</strong>not in managed sites${p.gnpz ? "<br>(excl. GNPZ)" : ""}</div>` : "";
+           <div class="num"><strong>${fmt(c.not_in_managed_site)}</strong>not in managed sites${p.gnpz ? " (excl. GNPZ)" : ""}</div>` : "";
+      // Most observed species (from the summary's species_breakdown)
+      const top = (c.species_breakdown || []).slice().sort((a, b) => b.count - a.count).slice(0, 6);
+      const max = top.length ? top[0].count : 1;
+      const topHtml = top.length ? `<div><div class="top-hd">Most observed species</div>` +
+        top.map(s => `<div class="top-row"><span>${esc(spLabel(s.species))}</span>
+          <div class="top-track"><div class="top-fill" style="width:${(s.count / max * 100).toFixed(1)}%"></div></div>
+          <span class="top-n">${fmt(s.count)}</span></div>`).join("") + `</div>` : "";
       return `<button class="card ${k}" data-go="${k}">
-        <div class="card-side"><b>${p.abbr}</b><span>${esc(p.name)}</span></div>
+        <div class="card-top"><b>${p.abbr}</b><span>${esc(p.name)}</span></div>
         <div class="card-body">
-          <div class="card-text"><h3>${esc(p.name)}</h3><p>${esc(p.aim)}<br><i>${esc(p.species)}</i></p></div>
+          <p class="card-aim">${esc(p.aim)}</p>
           <div class="nums"><div class="num"><strong>${fmt(c.count)}</strong>observations</div>
             <div class="num"><strong>${fmt(c.species_in_list ?? p.listSize)}</strong>species listed</div>${site}</div>
+          ${topHtml}
+          <p class="card-species">${esc(p.species)}</p>
+          <div class="card-go">Open ${esc(p.name)} →</div>
         </div></button>`;
     }).join("");
     $("cards").querySelectorAll(".card").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.go; }));

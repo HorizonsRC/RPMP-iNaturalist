@@ -221,6 +221,10 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
     <h2>Map layers</h2>
     <label class="layer-toggle"><input type="checkbox" id="parcels-toggle" disabled><span>Land parcels</span></label>
     <p class="layer-hint" id="parcels-hint" hidden>Zoom in to see parcels.</p>
+    <div id="zones-row" hidden style="margin-top:8px;">
+      <label class="layer-toggle"><input type="checkbox" id="zones-toggle"><span>Containment zones (selected species)</span></label>
+      <p class="layer-hint" id="zones-hint" hidden></p>
+    </div>
 
     <h2>Observations by species</h2>
     <div id="bars"></div>
@@ -279,6 +283,13 @@ const SPECIES = {
   SWP: "Sweet Pittosporum", THW: "Tussock Hawkweed", WNS: "Woolly Nightshade"
 };
 const spLabel = c => SPECIES[c] || c || "Unknown";
+
+// Progressive Containment zone layers ("Progressive Containment Zones - <name>") for each PC species code.
+const ZONE_NAMES = {
+  BAP: "Banana Passionfruit", BSD: "Boneseed", DBY: "Darwin's Barberry", EBT: "Evergreen Buckthorn",
+  GWO: "Grey Willow", MPT: "Moth Plant", OMB: "Old Man's Beard",
+  CON: "Pest Pines", SCP: "Pest Pines", DMP: "Pest Pines", MTP: "Pest Pines"
+};
 
 // Operating areas. The observations store domain codes (PN …), or the full name when the
 // OperatingAreas fallback was used; the Pest Plant Sites layer stores its own values (PalmNth …).
@@ -339,6 +350,7 @@ require([
   let data = null;            // dashboard_data.json
   let view = null, webmap = null, sitesLayer = null, features = null;
   let parcelLayers = [];
+  let zoneGroup = null, zoneLayers = [];
   const obsLayers = {};
   const baseDef = new Map();  // layer → its definitionExpression from the web map
 
@@ -384,6 +396,7 @@ require([
 
     const p = PROGS[tab];
     $("p-desc").innerHTML = `<strong>${esc(p.name)}</strong>: ${esc(p.aim)}<br><i>${esc(p.species)}.</i>`;
+    $("zones-row").hidden = tab !== "prog";
     document.querySelectorAll("[data-site]").forEach(el => { el.hidden = !p.siteFilters; });
     $("p-note").textContent = p.gnpz
       ? "Managed-site counts leave out observations in the GNPZ zone, as on the published dashboard. Click a species to filter by it; click a point on the map for its details."
@@ -587,6 +600,13 @@ require([
     parcelLayers = webmap.allLayers.filter(l => l.type === "feature" &&
       (hasField(l, "VnzLand") || /^Land Parcels/i.test(l.parent?.title || ""))).toArray();
     setupParcelToggle();
+
+    // Progressive Containment zones: one layer per species inside the "Progressive Containment Zone…" group.
+    zoneGroup = webmap.allLayers.find(l => l.type === "group" && /^Progressive Containment Zone/i.test(l.title)) || null;
+    zoneLayers = zoneGroup ? zoneGroup.allLayers.filter(l => l.type === "feature").toArray() : [];
+    $("zones-toggle").checked = false;
+    $("zones-toggle").addEventListener("change", applyZones);
+    applyZones();
     for (const l of [...Object.values(obsLayers), sitesLayer]) if (l) baseDef.set(l, l.definitionExpression || "");
 
     view.ui.add(new Home({ view }), "top-left");
@@ -601,6 +621,28 @@ require([
     } else {
       setStatus("");
     }
+  }
+
+  // Containment zones tick box (PC tab only): shows the zone layer for the species picked in the
+  // Species filter, and nothing else. Off by default; hidden on the other tabs.
+  const normTitle = s => String(s || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").trim();
+  function zoneLayerFor(code) {
+    const name = ZONE_NAMES[code];
+    return name ? zoneLayers.find(l => normTitle(l.title).endsWith(normTitle(name))) || null : null;
+  }
+  function applyZones() {
+    if (!view) return;
+    const hint = $("zones-hint");
+    const on = current === "prog" && $("zones-toggle").checked;
+    const sp = state.prog.f.species;
+    const target = on && sp ? zoneLayerFor(sp) : null;
+    zoneLayers.forEach(l => { l.visible = l === target; });
+    if (zoneGroup) zoneGroup.visible = !!target;
+    if (!zoneLayers.length && on) hint.textContent = "Containment zone layers not found in the web map.";
+    else if (on && !sp) hint.textContent = "Choose a species above to show its zones.";
+    else if (on && !target) hint.textContent = `No containment zones layer for ${spLabel(sp)}.`;
+    else hint.textContent = "";
+    hint.hidden = !hint.textContent;
   }
 
   // "Land parcels" tick box: always starts off. The parcel layers inside the group are switched on
@@ -633,7 +675,7 @@ require([
   // Find what was clicked in the allowed layers only, fetch the full records (all fields, so the
   // web map's pop-up content and related inspections work), and show them in the details panel.
   async function showDetails(e) {
-    const allowed = [obsLayers[current], sitesLayer, ...parcelLayers].filter(Boolean);
+    const allowed = [obsLayers[current], sitesLayer, ...zoneLayers, ...parcelLayers].filter(Boolean);
     const hit = await view.hitTest(e, { include: allowed });
     const idsByLayer = new Map();
     for (const r of hit.results) {
@@ -644,7 +686,7 @@ require([
       idsByLayer.get(l).push(oid);
     }
     const found = [];
-    // Observations first, then sites, then parcels, whatever was drawn on top.
+    // Observations first, then sites, then zones, then parcels, whatever was drawn on top.
     for (const l of allowed) {
       const ids = idsByLayer.get(l);
       if (!ids) continue;
@@ -676,6 +718,7 @@ require([
       }
     }
     if (sitesLayer) sitesLayer.definitionExpression = withBase(sitesLayer, sitesWhere(tab));
+    applyZones();
   }
 
   // ── Home ──────────────────────────────────────────────────────────────────

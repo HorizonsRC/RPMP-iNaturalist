@@ -67,7 +67,7 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 .kpi-val { font-size: 24px; font-weight: 700; line-height: 1.1; }
 .kpi-sub { font-size: 11px; color: var(--faint); margin-top: 2px; }
 .kpi-sub.warn { color: #854F0B; }
-.home-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 300px; gap: 10px; }
+.home-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }
 .home-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
 /* Programme cards: side by side, sized to their content (no stretching) */
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; align-content: start; flex-shrink: 0; }
@@ -117,19 +117,6 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 .card.excl .card-go { color: var(--excl); }
 .card.erad .card-go { color: var(--erad); }
 .card.prog .card-go { color: var(--prog); }
-.feed { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.feed-hd { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; }
-.feed-hd span { font-weight: 400; font-size: 11px; color: var(--faint); }
-.feed-list { overflow-y: auto; flex: 1; }
-.fi { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 9px; align-items: flex-start; }
-.fi-ic { width: 26px; height: 26px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; }
-.fi-ic.excl { background: var(--excl-bg); color: var(--excl); }
-.fi-ic.erad { background: var(--erad-bg); color: var(--erad); }
-.fi-ic.prog { background: var(--prog-bg); color: var(--prog); }
-.fi-body { flex: 1; min-width: 0; }
-.fi-name { font-size: 12px; font-weight: 600; }
-.fi-meta, .fi-time { font-size: 11px; color: var(--muted); }
-.fi-time { color: var(--faint); white-space: nowrap; }
 .msg { padding: 2rem; text-align: center; color: var(--faint); font-size: 12px; }
 
 /* ── Programme view: panel + map ── */
@@ -221,10 +208,6 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
         <div class="gallery-hd">Recent sightings <span>Click a photo to see it on the map</span></div>
         <div class="gallery" id="gallery"><div class="msg">Loading photos…</div></div>
       </div>
-    </div>
-    <div class="feed">
-      <div class="feed-hd">Recent activity <span id="feed-badge"></span></div>
-      <div class="feed-list" id="feed"><div class="msg">Loading…</div></div>
     </div>
   </div>
 </section>
@@ -772,8 +755,8 @@ require([
       const r = await fetch(DATA_URL + "?_=" + Date.now());
       if (!r.ok) throw new Error(r.status);
       data = await r.json();
-    } catch {
-      $("feed").innerHTML = `<div class="msg">Could not load the summary (dashboard_data.json).</div>`;
+    } catch (err) {
+      console.warn("Could not load the summary (dashboard_data.json):", err);
       renderCards();
       return;
     }
@@ -792,17 +775,7 @@ require([
     const cats = data.categories || {};
     $("k-sp").textContent = fmt(Object.values(PROGS).reduce((s, p) => s + (cats[p.jsonKey]?.species_in_list || 0), 0));
     renderCards();
-
-    const obs = data.recent_observations || [];
-    $("feed-badge").textContent = fmt(obs.length) + " recent";
-    $("feed").innerHTML = obs.length ? obs.map(o => {
-      const k = /erad/i.test(o.category) ? "erad" : /excl/i.test(o.category) ? "excl" : "prog";
-      return `<div class="fi"><div class="fi-ic ${k}">${PROGS[k].abbr}</div>
-        <div class="fi-body"><div class="fi-name">${esc(spLabel(o.species))}</div>
-        <div class="fi-meta">${esc(o.category || "")}${o.location ? " · " + esc(areaLabel(o.location)) : ""}</div></div>
-        <div class="fi-time">${esc(relTime(o.observed_on))}</div></div>`;
-    }).join("") : `<div class="msg">No recent observations</div>`;
-    if (current && current !== "home") renderPanel(current);   // species list sizes from the feed
+    if (current && current !== "home") renderPanel(current);   // species list sizes from the summary
   }
 
   function renderCards() {
@@ -834,19 +807,20 @@ require([
   }
 
   // ── Recent sightings (Home) ──────────────────────────────────────────────
-  // The 12 most recent observations with a photo, across all programmes.
+  // The most recent observations with a photo, across all programmes.
+  const GALLERY_SIZE = 36;
   async function loadGallery() {
     const hasPhoto = "photoURL_1 IS NOT NULL AND photoURL_1 <> ''";
     const lists = await Promise.all(Object.entries(PROGS).map(async ([k, p]) => {
       const layer = new FeatureLayer({ url: `${OBS_SERVICE}/${p.layerId}` });
       await layer.load();
       const res = await layer.queryFeatures({
-        where: hasPhoto, returnGeometry: false, num: 12, orderByFields: ["observed_on DESC"],
+        where: hasPhoto, returnGeometry: false, num: GALLERY_SIZE, orderByFields: ["observed_on DESC"],
         outFields: [layer.objectIdField, "speciesName", "observed_on", "operatingArea", "photoURL_1"]
       });
       return res.features.map(f => ({ tab: k, oid: f.attributes[layer.objectIdField], a: f.attributes }));
     }));
-    const items = lists.flat().sort((x, y) => obsTime(y.a.observed_on) - obsTime(x.a.observed_on)).slice(0, 12);
+    const items = lists.flat().sort((x, y) => obsTime(y.a.observed_on) - obsTime(x.a.observed_on)).slice(0, GALLERY_SIZE);
     if (!items.length) { $("gallery").innerHTML = `<div class="msg">No photos yet.</div>`; return; }
 
     $("gallery").innerHTML = items.map(it => {
@@ -883,15 +857,6 @@ require([
     f.layer = l; f.popupTemplate = l.popupTemplate;
     await view.goTo({ target: f.geometry, zoom: 15 });
     features.open({ features: [f], location: f.geometry });
-  }
-
-  function relTime(s) {
-    if (!s) return "";
-    const d = new Date(s); if (isNaN(d)) return String(s).slice(0, 10);
-    const t = (Date.now() - d) / 1000;
-    if (t < 86400) return "today";
-    if (t < 604800) return Math.floor(t / 86400) + "d ago";
-    return d.toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
   }
 });
 </script>

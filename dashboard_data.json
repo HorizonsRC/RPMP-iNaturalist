@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-21T16:10:23Z",
+  "last_updated": "2026-12-21T22:04:12Z",
   "total_observations": 584,
   "new_observations": 0,
   "date_breakdown": {
@@ -174,8 +174,8 @@
   "system": {
     "agol_status": "success",
     "email_status": "none needed",
-    "last_pipeline_run": null,
-    "log_file": "iNat_Pipeline_20261222_050015.log",
+    "last_pipeline_run": "2026-12-22 10:41:10",
+    "log_file": "iNat_Pipeline_20261222_103827.log",
     "agol_live_counts": {
       "iNat_Exclusion": 3,
       "iNat_Eradication": 152,
@@ -183,7 +183,9 @@
       "iNat_AllProgrammes": 584
     }
   },
-  "warnings": [],
+  "warnings": [
+    "Exclusion: 1 observations without SMU layer"
+  ],
   "recent_observations": [
     {
       "species": "PLS",

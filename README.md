@@ -187,8 +187,8 @@ The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused
 - Called by `RPMP_iNat_PROD.py` — not run directly
 - Sends **immediate alerts** to the responsible field staff member when new Eradication or Exclusion species are detected
 - Sends a **Friday summary** alongside the alerts when a Friday run finds new Eradication or Exclusion observations. It covers that run only, not the whole week, and does not include Progressive Containment
-- Sends a **run summary** to the admin email when a run reaches the end, including when the AGOL update failed. A run that stops early does not send one; only an incomplete iNaturalist download sends its own "STOPPED" email. **If no email arrives, check the latest log in `Logs/`**
-- Contains a **token expiry warning** email, but the scheduled pipeline does not currently send it. If the iNaturalist token stops working, the run stops and only the log says so
+- Sends a **run summary** to the admin email when a run reaches the end, including when the AGOL update failed. A run that stops because of a failed iNaturalist sign-in or an incomplete download sends a "STOPPED" email instead. Other early stops send nothing, so **if no email arrives, check the latest log in `Logs/`**
+- Contains a **token expiry warning** email, but the scheduled pipeline does not currently send it. There is no advance warning; the "STOPPED (sign-in needed)" email arrives once the token has stopped working, with the steps to fix it
 
 **Email recipients** are configured in `config.py` via `STAFF_EMAILS` and `AREA_TO_STAFF` — kept out of GitHub because they contain internal staff details.
 
@@ -315,8 +315,6 @@ The dashboard is a single web page built with the ArcGIS Maps SDK for JavaScript
 - **Changing the web map.** The page finds observation layers by title or service URL; the managed sites layer by its fields (`specieName`, `OperatingArea`); land parcels by the `VnzLand` field or a group titled "Land Parcels…"; and PC zones by a group titled "Progressive Containment Zone…" containing layers titled "Progressive Containment Zones - &lt;species&gt;". Renaming those will stop the related filter or toggle working.
 - **Moving the page URL.** Update the redirect URL on the Developer credentials item and the URL on the AGOL app item.
 - **Adding a species.** As well as the pipeline mappings, update `SPECIES` (code → label), the programme's `species` text and `listSize` in `PROGS`, and for PC species `ZONE_NAMES`.
-
-**Other files on `gh-pages`:** the older `html/*.html` widgets were iframes for the Experience Builder app. They can be removed once that app is retired.
 
 GitHub Pages serves this repo from the **`gh-pages`** branch, root folder
 (Settings → Pages → Source: Deploy from a branch → `gh-pages` / `/ (root)`). Changes can take a few minutes to appear; hard-refresh (Ctrl+F5) to see them.

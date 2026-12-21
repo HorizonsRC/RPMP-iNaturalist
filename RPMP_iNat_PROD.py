@@ -6,6 +6,7 @@
 
 import requests, pandas as pd, geopandas as gpd, json, os, glob
 from requests_oauthlib import OAuth2Session
+from oauthlib.oauth2 import TokenExpiredError
 import datetime, time, sys
 from arcgis.gis import GIS
 from arcgis.features import FeatureLayerCollection
@@ -112,6 +113,8 @@ def validate_token(session):
             logger.info(f"✓ Token valid. Authenticated as: {r.json().get('login','Unknown')}")
             return True
         return True
+    except TokenExpiredError:
+        return False
     except Exception as e:
         logger.warning(f"⚠ Could not validate token: {e} — continuing anyway")
         return True
@@ -136,15 +139,34 @@ def refresh_access_token(token):
             pass
         sys.exit(1)
 
-logger.info("="*70 + "\nOAUTH AUTHENTICATION\n" + "="*70)
-token = load_token()
-if token is None:
-    logger.critical(f"No token file found at {TOKEN_FILE}. Run RPMP_iNat.ipynb to authenticate first.")
+def stop_for_sign_in(reason):
+    """Email the admin that the iNaturalist sign-in failed, then stop the run."""
+    logger.critical(f"iNaturalist sign-in failed: {reason}")
+    inat_email_notifications.send_email(
+        config.ADMIN_EMAIL,
+        "iNaturalist Script Run Summary - STOPPED (sign-in needed)",
+        f"<p>The pipeline could not sign in to iNaturalist: {reason}</p>"
+        "<p>This run stopped before changing anything, and <strong>every run will stop until this is fixed</strong>. "
+        "New sightings are not being picked up and no staff alerts are being sent.</p>"
+        "<p><strong>To fix it:</strong></p><ol>"
+        "<li>Open RPMP_iNat.ipynb in ArcGIS Pro</li>"
+        "<li>Delete inat_token.json, if it is there</li>"
+        "<li>Run the OAuth Authentication cell and follow the prompts to sign in</li></ol>"
+        "<p>Missed sightings will be picked up by the next run after that.</p>"
+        f"<p>Log: {log_filename}</p>")
     sys.exit(1)
+
+logger.info("="*70 + "\nOAUTH AUTHENTICATION\n" + "="*70)
+try:
+    token = load_token()
+except (OSError, ValueError) as e:
+    stop_for_sign_in(f"the saved sign-in file could not be read ({type(e).__name__}).")
+if token is None:
+    stop_for_sign_in("the saved sign-in file is missing.")
 
 session = OAuth2Session(CLIENT_ID, token=token)
 if not validate_token(session):
-    sys.exit(1)
+    stop_for_sign_in("the saved sign-in has expired or is no longer accepted.")
 logger.info("✓ Ready to make authenticated API calls\n")
 
 # ============================================================================

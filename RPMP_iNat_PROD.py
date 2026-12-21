@@ -199,31 +199,42 @@ try:
         while retry_count < max_retries:
             try:
                 response = session.get(url, params=params, timeout=30)
+                response.raise_for_status()
                 break
-            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            except requests.exceptions.RequestException as e:
                 retry_count += 1
                 if retry_count < max_retries:
                     wait_time = 5 * retry_count
-                    logger.warning(f"Connection error (attempt {retry_count}/{max_retries}): {e}")
+                    logger.warning(f"Request failed (attempt {retry_count}/{max_retries}): {e}")
                     time.sleep(wait_time)
                 else:
                     raise
 
-        if response is None: break
-        if response.status_code != 200:
-            logger.error(f"API failed: {response.status_code}")
-            break
+        # Never carry on with a partial download: the AGOL step replaces every
+        # feature, so missing pages would delete good observations and make them
+        # look "new" (repeat staff alerts) on the next run.
         data = response.json()
-        if "results" not in data or not data["results"]: break
+        expected_total = data["total_results"]
+        if not data["results"]:
+            raise RuntimeError(f"Page {params['page']} was empty: got {len(observations)} of {expected_total} observations")
         observations.extend(data["results"])
         page_count += 1
         logger.info(f"  Page {params['page']}: {len(data['results'])} obs (total: {len(observations)})")
-        if len(data["results"]) < params["per_page"]: break
+        if params["page"] * params["per_page"] >= expected_total: break
         params["page"] += 1
 
     logger.info(f"\n✓ Fetched {len(observations)} observations across {page_count} pages")
+    if len(observations) < expected_total:
+        logger.warning(f"⚠ iNaturalist reported {expected_total} observations but returned {len(observations)}")
 except Exception as e:
     logger.error(f"Error fetching observations: {e}\n{traceback.format_exc()}")
+    # The run stops before the usual summary email, so tell the admin here.
+    inat_email_notifications.send_email(
+        config.ADMIN_EMAIL,
+        "iNaturalist Script Run Summary - STOPPED (download incomplete)",
+        "<p>The iNaturalist download did not complete, so this run stopped before changing anything. "
+        "The geodatabase and ArcGIS Online still hold the previous run's data, and no staff alerts were sent. "
+        f"The next scheduled run will try again.</p><p>Log: {log_filename}</p>")
     sys.exit(1)
 
 # ============================================================================

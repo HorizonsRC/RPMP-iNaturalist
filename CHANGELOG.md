@@ -9,8 +9,10 @@ Notable changes to the pipeline, dashboard export and documentation, newest firs
 - Reordered the README, added a data flow diagram, and corrected the details on public data, emails and the Friday summary.
 - Alerted observations are now tracked separately from the ArcGIS Online update. Staff no longer get repeat alerts when that update fails, and alerts that don't send are retried.
 - `dashboard_data.json` now holds totals only. Individual sightings were removed because the file is public.
+- The dashboard has a new look, and its Home tab now adjusts to the window size. The photo gallery shows only as many photos as fit.
 
 ### Added
+- Light and dark mode on the dashboard.
 - Automated tests for the sign-in, download, alerts, log reading and public file.
 - An email to the admin when the iNaturalist sign-in fails or a download is incomplete.
 - This changelog.

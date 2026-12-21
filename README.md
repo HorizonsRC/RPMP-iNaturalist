@@ -155,7 +155,9 @@ The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused
   - `iNat_Exclusion`
   - `iNat_AllProgrammes`
 - Pushes updated features to the hosted AGOL feature service
-- Detects new observations since the last run and sends email alerts to relevant field staff
+- Detects new observations since the last run and sends email alerts to relevant field staff. An alert that fails to send is retried on the next run, whether or not the AGOL update worked
+
+**If the iNaturalist download fails partway:** the run stops before changing any data, emails the admin, and tries again at the next scheduled run.
 
 **Schedule:** Runs twice daily via Windows Task Scheduler (set up on local machine).
 
@@ -184,9 +186,9 @@ The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused
 **What it does:**
 - Called by `RPMP_iNat_PROD.py` — not run directly
 - Sends **immediate alerts** to the responsible field staff member when new Eradication or Exclusion species are detected
-- Sends **weekly summaries** every Friday including Progressive Containment (AMZ) observations
-- Sends a **run summary** to the admin email after every pipeline run (success or failure)
-- Sends a **token expiry warning** if the iNaturalist OAuth token needs to be refreshed
+- Sends a **Friday summary** alongside the alerts when a Friday run finds new Eradication or Exclusion observations. It covers that run only, not the whole week, and does not include Progressive Containment
+- Sends a **run summary** to the admin email when a run reaches the end, including when the AGOL update failed. A run that stops early does not send one; only an incomplete iNaturalist download sends its own "STOPPED" email. **If no email arrives, check the latest log in `Logs/`**
+- Contains a **token expiry warning** email, but the scheduled pipeline does not currently send it. If the iNaturalist token stops working, the run stops and only the log says so
 
 **Email recipients** are configured in `config.py` via `STAFF_EMAILS` and `AREA_TO_STAFF` — kept out of GitHub because they contain internal staff details.
 
@@ -237,7 +239,7 @@ uncategorised observations, or as a periodic audit.
 - Reads the latest output GDB written by the main pipeline
 - Parses the most recent pipeline log to extract run status (AGOL update, email alerts, warnings)
 - Optionally queries AGOL directly for live feature counts as a cross-check
-- Builds `dashboard_data.json` with observation counts, date breakdowns, species breakdowns, and recent activity
+- Builds `dashboard_data.json` with observation counts, date breakdowns, species breakdowns, and run status. This file is public, so it holds totals only, never details of individual sightings
 - Commits and pushes `dashboard_data.json` to the **`gh-pages`** branch (via a git worktree at `D:\Scripts\iNaturalist-pages`) so the dashboard's Home tab can fetch it
 
 **Schedule:** Run via Task Scheduler a few minutes after `RPMP_iNat_PROD.py` completes.
@@ -305,7 +307,7 @@ The dashboard is a single web page built with the ArcGIS Maps SDK for JavaScript
 - **Map layer toggles:** land parcels (off by default; they only draw at city scale) and PC containment zones (show the zone layer for the species picked in the Species filter).
 - A **? Help** button in the header explains how to use it.
 
-**Access and security:** the repo and the page are public, but the page holds no data. Everything loads from AGOL after a Horizons sign-in, so **what people can see is controlled by the sharing on the web map and its layers**, not by the AGOL app item. Never put site names, locations or other data into the HTML.
+**Access and security:** the repo, the page and `dashboard_data.json` are public. The JSON holds summary totals only, and anyone can read it without signing in. Observations, managed sites and map layers load from AGOL after a Horizons sign-in, so **what people can see there is controlled by the sharing on the web map and its layers**, not by the AGOL app item. Never put site names, locations or individual sightings into the HTML or the JSON.
 
 **Pop-ups** come from the web map (Arcade in Map Viewer). Edit them there, not in the page.
 

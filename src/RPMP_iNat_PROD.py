@@ -24,6 +24,8 @@ except Exception:
 # ============================================================================
 # Load Config — all sensitive values live in config.py (never committed to Git)
 # ============================================================================
+# config.py is in the repo root, one level above src/
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
     import config
 except ImportError:
@@ -956,7 +958,6 @@ except Exception as e:
 # ============================================================================
 logger.info("="*70 + "\nSENDING EMAIL NOTIFICATIONS\n" + "="*70)
 try:
-    sys.path.append(r"D:\Scripts\iNaturalist")
     import inat_email_notifications
     nf = config.NOTIFICATION_FILE
     if os.path.exists(nf):

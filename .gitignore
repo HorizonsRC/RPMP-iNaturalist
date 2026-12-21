@@ -9,7 +9,9 @@ config.py
 inat_token.json
  
 # --- Log files (large, machine-specific, not useful on GitHub) ---
-Logs/
+# logs/.gitkeep is tracked so the folder exists after cloning
+logs/*
+!logs/.gitkeep
 *.log
  
 # --- Claude Code guidance file (local context, not for the repo) ---
@@ -44,6 +46,9 @@ Thumbs.db
 # --- Virtual environment (if you ever create one) ---
 venv/
 .env
+
+# --- Local data ---
+Data/
 
 # --- Local working folders (not part of the repo) ---
 Archive/

@@ -23,6 +23,8 @@ import sys
 # config.py — excluded from Git via .gitignore.
 # If setting up on a new machine, copy config.example.py → config.py.
 
+# config.py is in the repo root, one level above src/
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
     import config
 except ImportError:

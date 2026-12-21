@@ -5,7 +5,7 @@ Contains the Python pipelines that extract and process iNaturalist observations,
 
 ---
 
-## What This Repo Does
+## Purpose
 
 Horizons Regional Council runs a [collection project on iNaturalist](https://www.inaturalist.org/projects/horizons-regional-council-pest-plants) that automatically aggregates public observations of RPMP pest plant species made within the regional boundary — no joining required.
 
@@ -19,9 +19,7 @@ This repo automates the process of:
 6. **Sending email alerts** to field staff when new priority observations are recorded
 7. **Updating a JSON file** (`dashboard_data.json`) that feeds the summary figures on the dashboard's Home tab
 
----
-
-## How the data flows
+### How the data flows
 
 ```mermaid
 flowchart LR
@@ -83,33 +81,57 @@ Cylinders are stored data, boxes are steps or people, diamonds are checks, and d
 
 ---
 
-## Repo Structure
+## Owner
 
-```
-RPMP-iNaturalist/
-│
-├── RPMP_iNat_PROD.py            # Main pipeline — runs twice daily via Task Scheduler
-├── RPMP_iNat.ipynb              # Interactive notebook version — use for setup, testing, and token generation
-├── iNat_Dashboard_Export.py     # Dashboard JSON updater — runs after main pipeline
-├── inat_email_notifications.py  # Email alert module — called by the main pipeline
-├── resend_notifications.py      # Backup script — manually resend staff alerts after a pipeline failure
-├── extract_uncategorized.py     # Utility — list iNat obs not matched to any RPMP programme
-│
-├── requirements.txt             # Python package dependencies — install with: pip install -r requirements.txt
-├── config.example.py            # Template for config.py
-├── config.py                    # LOCAL ONLY — never committed (in .gitignore)
-├── .gitignore
-└── README.md
-```
+**Biodata Information Advisor, Horizons Regional Council**  
+Contact the Biodata Information Advisor with questions about the pipeline or the dashboard.
 
-> **Note:** The published site (the dashboard page in `html/` and the auto-updated
-> `dashboard_data.json`) lives on the **`gh-pages`** branch, not `main`. The
-> dashboard export pushes the JSON there via a git worktree. See
-> [The Dashboard](#the-dashboard-rpmp-dashboardhtml) below.
+If you are setting this up after a staff change, see [Setup](#setup) and request credentials from your manager or IT.
 
 ---
 
-## Setup (New Machine)
+## Data handling
+
+This repo is **public**. It holds code and documentation only.
+
+| Data | Where it is kept | Who can see it |
+|---|---|---|
+| Observations, including exact coordinates where iNaturalist shares them for hidden locations | Internal geodatabase and ArcGIS Online (AGOL) layers | Controlled by network access and AGOL sharing |
+| Managed sites, land parcels and containment zones | AGOL | Controlled by AGOL sharing |
+| `dashboard_data.json` | `gh-pages` branch | **Anyone.** Totals only, never details of individual sightings |
+| Settings, staff emails and credentials | `config.py` and the iNaturalist token file | Local only, ignored by Git |
+| Run logs | `logs/` and the dashboard log folder | Local only, ignored by Git |
+
+**Before committing:** clear all notebook outputs, and never add site names, locations, staff details or individual sightings to code, documentation, HTML or JSON.
+
+### Credentials and settings
+
+All sensitive values (API keys, passwords, email addresses, file paths) are stored in `config.py`, which is **excluded from Git** via `.gitignore`.
+
+| What | Where |
+|------|-------|
+| iNaturalist Client ID & Secret | `config.py` → `INAT_CLIENT_ID`, `INAT_CLIENT_SECRET` |
+| AGOL sign-in | The pipeline uses the signed-in **ArcGIS Pro** session (`GIS("pro")`), which must be the service owner set in `config.py` → `AGOL_EXPECTED_USERNAME`. (`AGOL_USERNAME`/`AGOL_PASSWORD` are not used: the org signs in with SSO.) |
+| Internal network paths | `config.py` → `GDB_SMU_PATH`, `SDE_PATH`, `OUTPUT_GDB`, etc. |
+| SMTP server & sender email | `config.py` → `SMTP_SERVER`, `SENDER_EMAIL`, `SENDER_NAME` |
+| Staff email addresses | `config.py` → `STAFF_EMAILS` |
+| Area-to-staff mapping | `config.py` → `AREA_TO_STAFF` |
+
+To set up on a new machine, copy `config.example.py` to `config.py` and fill in the values.  
+Contact the Biodata Information Advisor for credentials if you don't have them.
+
+---
+
+## Environment
+
+- **Windows with ArcGIS Pro 3.x.** Tested with ArcGIS Pro 3.5.3 and Python 3.11.11.
+- **A cloned ArcGIS Pro Python environment** (`arcpro-scripts-3-5`). `arcpy` comes with ArcGIS Pro and can't be installed with pip.
+- **`requirements.txt`** lists the other packages and their versions.
+- **Access needed:** the internal network folders and mail server, and ArcGIS Pro signed in as the account that owns the AGOL service.
+
+---
+
+## Setup
 
 ### 1. Clone the repo
 ```
@@ -133,15 +155,89 @@ pip install -r requirements.txt
 This installs all required packages at the correct versions in one command. Note that `arcpy` is not included — it is bundled with ArcGIS Pro 3.x and cannot be installed via pip.
 
 ### 4. Generate the iNaturalist OAuth token
-On first run, you need to generate an OAuth token using the notebook (`RPMP_iNat.ipynb`).  
+On first run, you need to generate an OAuth token using the notebook (`src/RPMP_iNat.ipynb`).  
 Open it in ArcGIS Pro, run the OAuth Authentication cell, and follow the prompts to log in and authorise.  
 The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused automatically after that.
 
 ---
 
+## Deployment
+
+### Scheduled scripts
+
+Two Windows Task Scheduler jobs run the scripts from this folder:
+
+| Job | Script | Times |
+|---|---|---|
+| iNaturalist RPMP Pipeline | `src\RPMP_iNat_PROD.py` | 5:00 am and 5:05 pm |
+| RPMP iNaturalist Dashboard Export | `src\iNat_Dashboard_Export.py` | 5:10 am and 5:15 pm |
+
+**Saved changes are live straight away.** The jobs run whatever is saved in this folder, whether or not it has been committed. After changing a script, run the [tests](#tests), then run the job by hand from Task Scheduler and check the summary email.
+
+If you move or rename a script, update its path in Task Scheduler before the next run.
+
+### Dashboard page
+
+GitHub Pages serves this repo from the **`gh-pages`** branch, root folder
+(Settings → Pages → Source: Deploy from a branch → `gh-pages` / `/ (root)`). Changes can take a few minutes to appear; hard-refresh (Ctrl+F5) to see them.
+
+**Editing the dashboard:** work in the gh-pages worktree at
+`D:\Scripts\iNaturalist-pages\html\` and commit/push from there — `main` does not
+contain the HTML. The worktree was created with
+`git worktree add --orphan -b gh-pages D:\Scripts\iNaturalist-pages`.
+
+---
+
+## Tests
+
+The tests cover the parts most likely to cause silent problems: the iNaturalist sign-in and download, staff alerts, reading the pipeline log, and keeping individual sightings out of the public file.
+
+They use made-up data, fake settings and a fake mailer. They don't open `config.py`, contact iNaturalist or AGOL, or send emails. Run them from the repo folder with the ArcGIS Pro Python:
+
+```powershell
+& "$env:LOCALAPPDATA\ESRI\conda\envs\arcpro-scripts-3-5\python.exe" tests\run_all.py
+```
+
+The tests don't cover the spatial joins, the geodatabase export, the AGOL update or the notebook. Check those with a real run.
+
+---
+
+## Repo layout
+
+```
+RPMP-iNaturalist/
+│
+├── src/
+│   ├── RPMP_iNat_PROD.py            # Main pipeline — runs twice daily via Task Scheduler
+│   ├── iNat_Dashboard_Export.py     # Dashboard JSON updater — runs after main pipeline
+│   ├── inat_email_notifications.py  # Email alert module — called by the main pipeline
+│   ├── resend_notifications.py      # Backup script — manually resend staff alerts after a pipeline failure
+│   ├── extract_uncategorized.py     # Utility — list iNat obs not matched to any RPMP programme
+│   └── RPMP_iNat.ipynb              # Interactive notebook version — setup, testing and token generation
+│
+├── tests/                           # Automated tests — run tests/run_all.py
+├── docs/
+│   └── RESEND_NOTIFICATIONS_README.md  # How to use resend_notifications.py
+├── logs/                            # Pipeline run logs (contents ignored by Git)
+│
+├── README.md
+├── CHANGELOG.md
+├── requirements.txt                 # Python packages — install with: pip install -r requirements.txt
+├── config.example.py                # Template for config.py
+├── config.py                        # LOCAL ONLY — never committed (in .gitignore)
+└── .gitignore
+```
+
+> **Note:** The published site (the dashboard page in `html/` and the auto-updated
+> `dashboard_data.json`) lives on the **`gh-pages`** branch, not `main`. The
+> dashboard export pushes the JSON there via a git worktree. See
+> [The Dashboard](#the-dashboard-rpmp-dashboardhtml) below.
+
+---
+
 ## Scripts
 
-### `RPMP_iNat_PROD.py` — Main Pipeline
+### `src/RPMP_iNat_PROD.py` — Main Pipeline
 
 **What it does:**
 - Authenticates with the iNaturalist API using a stored OAuth token
@@ -161,11 +257,11 @@ The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused
 
 **Schedule:** Runs twice daily via Windows Task Scheduler (set up on local machine).
 
-**Logs:** Written to the `Logs/` folder (ignored by Git).
+**Logs:** Written to the `logs/` folder (ignored by Git).
 
 ---
 
-### `RPMP_iNat.ipynb` — Interactive Notebook
+### `src/RPMP_iNat.ipynb` — Interactive Notebook
 
 **What it does:**
 - Mirrors the functionality of `RPMP_iNat_PROD.py` but runs cell by cell in ArcGIS Pro
@@ -181,13 +277,13 @@ The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused
 
 ---
 
-### `inat_email_notifications.py` — Email Alert Module
+### `src/inat_email_notifications.py` — Email Alert Module
 
 **What it does:**
 - Called by `RPMP_iNat_PROD.py` — not run directly
 - Sends **immediate alerts** to the responsible field staff member when new Eradication or Exclusion species are detected
 - Sends a **Friday summary** alongside the alerts when a Friday run finds new Eradication or Exclusion observations. It covers that run only, not the whole week, and does not include Progressive Containment
-- Sends a **run summary** to the admin email when a run reaches the end, including when the AGOL update failed. A run that stops because of a failed iNaturalist sign-in or an incomplete download sends a "STOPPED" email instead. Other early stops send nothing, so **if no email arrives, check the latest log in `Logs/`**
+- Sends a **run summary** to the admin email when a run reaches the end, including when the AGOL update failed. A run that stops because of a failed iNaturalist sign-in or an incomplete download sends a "STOPPED" email instead. Other early stops send nothing, so **if no email arrives, check the latest log in `logs/`**
 - Contains a **token expiry warning** email, but the scheduled pipeline does not currently send it. There is no advance warning; the "STOPPED (sign-in needed)" email arrives once the token has stopped working, with the steps to fix it
 
 **Email recipients** are configured in `config.py` via `STAFF_EMAILS` and `AREA_TO_STAFF` — kept out of GitHub because they contain internal staff details.
@@ -196,7 +292,7 @@ The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused
 
 ---
 
-### `resend_notifications.py` — Backup Script (Manual)
+### `src/resend_notifications.py` — Backup Script (Manual)
 
 **What it does:**
 - Manually re-sends Eradication / Exclusion alert emails when the main
@@ -214,11 +310,11 @@ The token is saved to the path set in `config.py` (`INAT_TOKEN_FILE`) and reused
 - The scheduled run failed and you need to backfill notifications
 - Verifying which staff would have been pinged for a given window
 
-**Full usage:** see [`RESEND_NOTIFICATIONS_README.md`](RESEND_NOTIFICATIONS_README.md).
+**Full usage:** see [`RESEND_NOTIFICATIONS_README.md`](docs/RESEND_NOTIFICATIONS_README.md).
 
 ---
 
-### `extract_uncategorized.py` — Diagnostic Utility
+### `src/extract_uncategorized.py` — Diagnostic Utility
 
 **What it does:**
 - Lists iNaturalist observations in the Horizons project whose taxon ID
@@ -233,7 +329,7 @@ uncategorised observations, or as a periodic audit.
 
 ---
 
-### `iNat_Dashboard_Export.py` — Dashboard JSON Updater
+### `src/iNat_Dashboard_Export.py` — Dashboard JSON Updater
 
 **What it does:**
 - Reads the latest output GDB written by the main pipeline
@@ -246,7 +342,7 @@ uncategorised observations, or as a periodic audit.
 
 ---
 
-## Managed Pest Plant Sites Join
+### Managed Pest Plant Sites Join
 
 Eradication and Progressive Containment observations are intersected against the **BioS Pest Plant Sites** hosted feature layer on AGOL to determine whether each observation falls within an existing managed site.
 
@@ -268,24 +364,6 @@ Additional filters: `activeSite = 'Y'` (excludes historic sites), species-matche
 | `BaseSiteID` | Managed Site ID (if applicable) | String | The BaseSiteID of the intersected site, or `Null` if no match |
 
 Observations where `is_in_site = 'N'` may indicate a new infestation outside of existing managed areas and should be assessed by the relevant field staff.
-
----
-
-## Credentials and Security
-
-All sensitive values (API keys, passwords, email addresses, file paths) are stored in `config.py`, which is **excluded from Git** via `.gitignore`.
-
-| What | Where |
-|------|-------|
-| iNaturalist Client ID & Secret | `config.py` → `INAT_CLIENT_ID`, `INAT_CLIENT_SECRET` |
-| AGOL sign-in | The pipeline uses the signed-in **ArcGIS Pro** session (`GIS("pro")`), which must be the service owner set in `config.py` → `AGOL_EXPECTED_USERNAME`. (`AGOL_USERNAME`/`AGOL_PASSWORD` are not used: the org signs in with SSO.) |
-| Internal network paths | `config.py` → `GDB_SMU_PATH`, `SDE_PATH`, `OUTPUT_GDB`, etc. |
-| SMTP server & sender email | `config.py` → `SMTP_SERVER`, `SENDER_EMAIL`, `SENDER_NAME` |
-| Staff email addresses | `config.py` → `STAFF_EMAILS` |
-| Area-to-staff mapping | `config.py` → `AREA_TO_STAFF` |
-
-To set up on a new machine, copy `config.example.py` to `config.py` and fill in the values.  
-Contact the Biodata Information Advisor for credentials if you don't have them.
 
 ---
 
@@ -316,19 +394,3 @@ The dashboard is a single web page built with the ArcGIS Maps SDK for JavaScript
 - **Moving the page URL.** Update the redirect URL on the Developer credentials item and the URL on the AGOL app item.
 - **Adding a species.** As well as the pipeline mappings, update `SPECIES` (code → label), the programme's `species` text and `listSize` in `PROGS`, and for PC species `ZONE_NAMES`.
 
-GitHub Pages serves this repo from the **`gh-pages`** branch, root folder
-(Settings → Pages → Source: Deploy from a branch → `gh-pages` / `/ (root)`). Changes can take a few minutes to appear; hard-refresh (Ctrl+F5) to see them.
-
-**Editing the dashboard:** work in the gh-pages worktree at
-`D:\Scripts\iNaturalist-pages\html\` and commit/push from there — `main` does not
-contain the HTML. The worktree was created with
-`git worktree add --orphan -b gh-pages D:\Scripts\iNaturalist-pages`.
-
----
-
-## Maintainer
-
-**Biodata Information Advisor — Horizons Regional Council**  
-For questions about the pipeline or the dashboard, contact the Biodata Information Advisor.
-
-If you are setting this up after a staff change, see the Setup section above and request credentials from your manager or IT.

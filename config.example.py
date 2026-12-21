@@ -66,7 +66,7 @@ OUTPUT_GDB   = r"\\yourserver\path\to\output.gdb"
 TRACKING_FILE     = r"\\yourserver\path\to\processed_observations.json"
 NOTIFICATION_FILE = r"\\yourserver\path\to\pending_notifications.json"
 
-LOG_DIR           = r"D:\Scripts\iNaturalist\Logs"
+LOG_DIR           = r"D:\Scripts\iNaturalist\logs"
 DASHBOARD_LOG_DIR = r"D:\Scripts\iNaturalist\RPMP_iNat_Dashboard\Logs"
 
 # Log rotation: at the start of each run, delete log files older than this many

@@ -28,10 +28,10 @@ From PowerShell, in `D:\Scripts\iNaturalist`:
 
 ```powershell
 # 1. Preview (dry-run) — last 7 days, filtered by observed_on
-& "C:\Users\<YOUR-USERNAME>\AppData\Local\ESRI\conda\envs\arcpro-scripts-3-5\python.exe" resend_notifications.py
+& "C:\Users\<YOUR-USERNAME>\AppData\Local\ESRI\conda\envs\arcpro-scripts-3-5\python.exe" src\resend_notifications.py
 
 # 2. Once the list looks right, send
-& "C:\Users\<YOUR-USERNAME>\AppData\Local\ESRI\conda\envs\arcpro-scripts-3-5\python.exe" resend_notifications.py --send
+& "C:\Users\<YOUR-USERNAME>\AppData\Local\ESRI\conda\envs\arcpro-scripts-3-5\python.exe" src\resend_notifications.py --send
 ```
 
 Dry-run is the default — no emails are sent unless you pass `--send`.
@@ -49,8 +49,8 @@ Set-Alias propy "C:\Users\<YOUR-USERNAME>\AppData\Local\ESRI\conda\envs\arcpro-s
 Then commands become:
 
 ```powershell
-propy resend_notifications.py --by-upload-date --days 14
-propy resend_notifications.py --by-upload-date --days 14 --send
+propy src\resend_notifications.py --by-upload-date --days 14
+propy src\resend_notifications.py --by-upload-date --days 14 --send
 ```
 
 Add the `Set-Alias` line to your PowerShell `$PROFILE` to make it permanent.
@@ -77,7 +77,7 @@ and simple, but **misses observations made long ago that were uploaded to
 iNat recently** (e.g. observed Feb 27, added May 10).
 
 ```powershell
-propy resend_notifications.py --days 30
+propy src\resend_notifications.py --days 30
 ```
 
 ### `--by-upload-date` — by iNat `created_at`
@@ -88,7 +88,7 @@ already-processed `operatingArea` → staff assignment. This is what "should
 have been notified" most accurately.
 
 ```powershell
-propy resend_notifications.py --by-upload-date --days 14
+propy src\resend_notifications.py --by-upload-date --days 14
 ```
 
 Use this mode when catching up after a known pipeline failure — the
@@ -99,11 +99,11 @@ upload date is when staff *would* have been pinged.
 ## Typical workflow after a pipeline failure
 
 1. **Preview** in upload-date mode with a window wide enough to cover the
-   failed runs (check the logs in `D:\Scripts\iNaturalist\Logs\` for the
+   failed runs (check the logs in `D:\Scripts\iNaturalist\logs\` for the
    earliest failure date):
 
    ```powershell
-   propy resend_notifications.py --by-upload-date --days 14
+   propy src\resend_notifications.py --by-upload-date --days 14
    ```
 
 2. **Review the output.** It will list each observation grouped by staff
@@ -113,7 +113,7 @@ upload date is when staff *would* have been pinged.
 3. **Send** by re-running with `--send`:
 
    ```powershell
-   propy resend_notifications.py --by-upload-date --days 14 --send
+   propy src\resend_notifications.py --by-upload-date --days 14 --send
    ```
 
 4. Staff receive the same `URGENT: Eradication/Exclusion Species Detected`

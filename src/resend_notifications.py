@@ -21,10 +21,10 @@ Use when the main pipeline fails to send notifications. Two modes:
 Defaults to DRY-RUN — prints what would be sent. Add --send to actually send.
 
 Usage:
-    python resend_notifications.py                          # AGOL, last 7 days, dry-run
-    python resend_notifications.py --days 30                # AGOL, last 30 days, dry-run
-    python resend_notifications.py --by-upload-date         # iNat upload date, last 7 days, dry-run
-    python resend_notifications.py --by-upload-date --days 14 --send
+    python src/resend_notifications.py                          # AGOL, last 7 days, dry-run
+    python src/resend_notifications.py --days 30                # AGOL, last 30 days, dry-run
+    python src/resend_notifications.py --by-upload-date         # iNat upload date, last 7 days, dry-run
+    python src/resend_notifications.py --by-upload-date --days 14 --send
 """
 
 import argparse
@@ -38,6 +38,8 @@ import traceback
 from arcgis.gis import GIS
 from requests_oauthlib import OAuth2Session
 
+# config.py is in the repo root, one level above src/
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
     import config
 except ImportError:

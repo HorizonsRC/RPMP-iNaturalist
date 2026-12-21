@@ -4,9 +4,12 @@
 import requests
 import pandas as pd
 import json
+import os
 import sys
 from requests_oauthlib import OAuth2Session
 
+# config.py is in the repo root, one level above src/
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
     import config
 except ImportError:

@@ -49,6 +49,8 @@ except Exception:
 # If setting up on a new machine, copy config.example.py → config.py
 # and fill in the real values.
 
+# config.py is in the repo root, one level above src/
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
     import config
 except ImportError:

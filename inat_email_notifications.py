@@ -224,7 +224,8 @@ def process_notifications(notification_file_path):
         'emails_sent': 0,
         'emails_failed': 0,
         'notifications_processed': 0,
-        'staff_notifications': {}  # Track which staff members received notifications
+        'staff_notifications': {},  # Track which staff members received notifications
+        'alerted_ids': []  # Observations whose alert reached real staff; the pipeline retries the rest
     }
     
     if not os.path.exists(notification_file_path):
@@ -315,6 +316,8 @@ def process_notifications(notification_file_path):
                         print(f"  ✓ Sent to {email_address}")
                         results['emails_sent'] += 1
                         results['staff_notifications'][staff_name]['count'] += len(programme_obs)
+                        if not TESTING_MODE:
+                            results['alerted_ids'].extend(n['observation_id'] for n in programme_obs)
                     else:
                         results['emails_failed'] += 1
         

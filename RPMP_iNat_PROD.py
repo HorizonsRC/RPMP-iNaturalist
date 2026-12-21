@@ -774,6 +774,16 @@ current_obs_ids  = set(gdf_all["id"].tolist())
 new_obs_ids      = current_obs_ids - previous_obs_ids
 logger.info(f"Previous: {len(previous_obs_ids)} | Current: {len(current_obs_ids)} | New: {len(new_obs_ids)}")
 
+# New Eradication/Exclusion observations that staff must be told about this run
+priority_obs_ids = set()
+
+# Clear any leftover notification file so an old alert can't be sent again.
+# Nothing is lost: alerts that didn't send stay out of the tracking file, so
+# they are picked up as new again below.
+if os.path.exists(config.NOTIFICATION_FILE):
+    try: os.remove(config.NOTIFICATION_FILE); logger.info("  Cleared previous notification file")
+    except Exception as e: logger.warning(f"  Could not remove notification file: {e}")
+
 if new_obs_ids:
     logger.info(f"\n⚠ {len(new_obs_ids)} new observations detected")
     new_observations = gdf_all[gdf_all["id"].isin(new_obs_ids)].copy()
@@ -782,6 +792,7 @@ if new_obs_ids:
         if cnt: logger.info(f"  {prog}: {cnt}")
 
     priority_new_obs = new_observations[new_observations["programme"].isin(["Eradication","Exclusion"])].copy()
+    priority_obs_ids = set(priority_new_obs["id"].tolist())
     if len(priority_new_obs) > 0:
         logger.warning(f"\n🔔 PRIORITY: {len(priority_new_obs)} new Eradication/Exclusion observations")
         notification_data = []
@@ -807,10 +818,6 @@ if new_obs_ids:
         except Exception as e: logger.error(f"✗ Error saving notifications: {e}\n{traceback.format_exc()}")
     else:
         logger.info("\n✓ No new Eradication/Exclusion observations")
-        nf = config.NOTIFICATION_FILE
-        if os.path.exists(nf):
-            try: os.remove(nf); logger.info("  Cleared previous notification file")
-            except Exception as e: logger.warning(f"  Could not remove notification file: {e}")
 else:
     logger.info("✓ No new observations since last run")
 
@@ -917,9 +924,7 @@ try:
     success = update_hosted_service(SERVICE_ITEM_ID, output_gdb, None)
     if success:
         logger.info("✓ AGOL update successful"); agol_success = True
-        if save_current_observations(tracking_file, current_obs_ids): logger.info("✓ Tracking file updated")
-        else: logger.warning("⚠ Tracking file failed to save")
-    else: logger.error("✗ AGOL update failed — tracking NOT updated")
+    else: logger.error("✗ AGOL update failed")
     arcpy.env.workspace = ""; arcpy.ClearWorkspaceCache_management()
 except Exception as e:
     logger.error(f"✗ AGOL update error: {e}\n{traceback.format_exc()}"); success = False
@@ -947,6 +952,16 @@ except ImportError as e:
     logger.error(f"✗ Could not import email module: {e}"); results = {"notifications_processed":0,"emails_sent":0,"emails_failed":0}
 except Exception as e:
     logger.error(f"✗ Email error: {e}\n{traceback.format_exc()}"); results = {"notifications_processed":0,"emails_sent":0,"emails_failed":0}
+
+# Remember what has been dealt with, whether or not the AGOL update worked, so
+# staff aren't alerted twice. Priority observations whose alert didn't reach
+# anyone are left out, so the next run tries them again.
+unalerted_ids = priority_obs_ids - set(results.get("alerted_ids", []))
+if unalerted_ids:
+    email_success = False
+    logger.warning(f"⚠ {len(unalerted_ids)} priority observation(s) not alerted — will retry next run")
+if save_current_observations(tracking_file, current_obs_ids - unalerted_ids): logger.info("✓ Tracking file updated")
+else: logger.warning("⚠ Tracking file failed to save — staff may get repeat alerts next run")
 
 # ============================================================================
 # Script Summary

@@ -81,20 +81,20 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 .kpi-val { font-size: 24px; font-weight: 700; line-height: 1.1; }
 .kpi-sub { font-size: 11px; color: var(--faint); margin-top: 2px; }
 .kpi-sub.warn { color: #854F0B; }
-.home-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }
-.home-left { display: flex; flex-direction: column; gap: 22px; min-height: 0; overflow-y: auto; }
+.home-main { flex: 1 0 auto; display: grid; grid-template-columns: 1fr; gap: 10px; }
+.home-left { display: flex; flex-direction: column; gap: 22px; }
 /* Programme cards: side by side, sized to their content (no stretching) */
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; align-content: start; flex-shrink: 0; }
-/* Recent sightings: photo grid filling the space under the cards */
-.gallery-wrap { flex: 1; min-height: 220px; display: flex; flex-direction: column; background: var(--surface);
+/* Recent sightings: fills the space under the cards. fitGallery() shows only the photos that fit in whole rows. */
+.gallery-wrap { flex: 1 0 auto; display: flex; flex-direction: column; background: var(--surface);
                 border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 16px; }
 .gallery-hd { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
 .gallery-hd span { font-size: 11px; font-weight: 400; color: var(--faint); }
-.gallery { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+.gallery { flex: 1 1 0; min-height: 100px; contain: size; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
            grid-auto-rows: max-content; gap: 10px; }
-.ph { position: relative; display: block; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
+.ph { position: relative; display: block; min-width: 0; min-height: 0; height: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
       background: #ddd; cursor: pointer; font: inherit; }
-.ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
+.ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
 .ph:hover img { transform: scale(1.05); }
 .ph-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 9px 7px; text-align: left; color: #fff; font-size: 11.5px;
           background: linear-gradient(transparent, rgba(0,0,0,.75)); }
@@ -174,7 +174,40 @@ body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fon
 .bar-n { text-align: right; font-variant-numeric: tabular-nums; }
 .note { font-size: 11.5px; color: var(--faint); line-height: 1.45; margin-top: 12px; }
 
+/* ── Fit to the window: tighter spacing and less detail as the height shrinks ── */
+@media (min-width: 901px) and (max-height: 900px) {
+  .top { padding: 10px 24px; }
+  .title { font-size: 21px; }
+  #home-view { padding: 12px 20px; gap: 12px; }
+  .kpi { padding: 8px 16px; }
+  .home-left { gap: 12px; }
+  .card-top { padding: 7px 14px; }
+  .card-body { padding: 10px 14px; gap: 9px; }
+  .card-species { display: none; }              /* still listed on each programme tab */
+  .gallery-wrap { padding: 10px 14px 12px; }
+  .gallery-hd { margin-bottom: 8px; }
+  #status { top: 76px; }
+  #panel { padding: 10px 14px; }
+  #panel h2 { margin: 11px 0 6px; }
+  .pstats { margin-top: 8px; }
+  .pstat { padding: 5px 10px; }
+  .pstat-val { font-size: 20px; }
+}
+@media (min-width: 901px) and (max-height: 720px) {
+  .top-row:nth-child(n+6) { display: none; }    /* top 4 species instead of 6 */
+}
+@media (min-width: 901px) and (max-height: 620px) {
+  .card-aim, .kpi-sub { display: none; }
+}
+/* Smaller widths: narrower side panels leave more room for the map */
+@media (min-width: 901px) and (max-width: 1400px) {
+  #panel { width: 310px; }
+  #details { width: 340px; }
+}
+
 @media (max-width: 900px) {
+  .gallery { flex: none; contain: none; }
+  .ph { height: auto; aspect-ratio: 4 / 3; }
   .top { flex-wrap: wrap; gap: 10px; }
   .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .home-main { grid-template-columns: 1fr; }
@@ -867,7 +900,29 @@ require([
 
   // ── Recent sightings (Home) ──────────────────────────────────────────────
   // The most recent observations with a photo, across all programmes.
-  const GALLERY_SIZE = 36;
+  const GALLERY_SIZE = 36;   // the most it can show; fitGallery() hides any that don't fit
+
+  // Pick rows and columns that fill the gallery with roughly 4:3 photos, in whole rows, with no scroll bar.
+  function fitGallery() {
+    const g = $("gallery"), photos = [...g.querySelectorAll(".ph")];
+    const w = g.clientWidth, h = g.clientHeight, gap = 10, minHeight = 105;
+    if (!photos.length || !w) return;                          // nothing loaded, or Home is hidden
+    if (window.matchMedia("(max-width: 900px)").matches) {     // narrow windows: normal page scrolling
+      g.style.gridTemplateColumns = g.style.gridTemplateRows = "";
+      photos.forEach(p => { p.hidden = false; });
+      return;
+    }
+    const rowHeight = r => (h - gap * (r - 1)) / r;
+    const colsFor = r => Math.max(1, Math.round((w + gap) / (rowHeight(r) * 4 / 3 + gap)));
+    let rows = 1;
+    while (rowHeight(rows + 1) >= minHeight && (rows + 1) * colsFor(rows + 1) <= photos.length) rows++;
+    const cols = colsFor(rows);
+    g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    g.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+    photos.forEach((p, i) => { p.hidden = i >= rows * cols; });
+  }
+  new ResizeObserver(fitGallery).observe($("gallery"));
+
   async function loadGallery() {
     const hasPhoto = "photoURL_1 IS NOT NULL AND photoURL_1 <> ''";
     const lists = await Promise.all(Object.entries(PROGS).map(async ([k, p]) => {
@@ -893,6 +948,7 @@ require([
         <span class="ph-cap"><b>${esc(spLabel(it.a.speciesName))}</b>${esc(date)}${it.a.operatingArea ? " · " + esc(areaLabel(it.a.operatingArea)) : ""}</span>
       </button>`;
     }).join("");
+    fitGallery();
     // If the medium size isn't available, fall back to the original photo.
     $("gallery").querySelectorAll("img").forEach(img => img.addEventListener("error", () => {
       if (img.src !== img.dataset.full) img.src = img.dataset.full;

@@ -168,38 +168,43 @@ def parse_log(log_path: str) -> dict:
         with open(log_path, encoding="utf-8", errors="replace") as f:
             content = f.read()
 
-        if "ALL LAYERS UPDATED SUCCESSFULLY" in content or "AGOL update successful" in content:
-            result["agol_status"] = "success"
-        elif "AGOL Update: ✓ SUCCESS" in content:
-            result["agol_status"] = "success"
-        elif "ALL UPDATES FAILED" in content or "AGOL Update: ✗ FAILED" in content:
-            result["agol_status"] = "failed"
-        elif "PARTIAL SUCCESS" in content:
-            result["agol_status"] = "partial"
+        # These patterns must match the log wording in RPMP_iNat_PROD.py. If a line
+        # is reworded there, update it here too, or the dashboard quietly shows
+        # "unknown" or 0.
 
-        if "Email Alerts: ✓" in content or "Run summary email sent successfully" in content:
-            result["email_status"] = "success"
-        if "Email Alerts: ✗ FAILED" in content or "Email notifications failed to send" in content:
-            result["email_status"] = "failed"
-        if "No pending notification" in content or "No new priority observations" in content:
-            result["email_status"] = "none_needed"
+        # Last line of a finished run: "GDB: ✓ | Email: ✓ | AGOL: ✗".
+        # Missing if the run stopped early, so both statuses stay "unknown".
+        m = re.search(r"\| Email: (✓|✗) \| AGOL: (✓|✗)", content)
+        if m:
+            email_ok, agol_ok = m.group(1) == "✓", m.group(2) == "✓"
 
-        m = re.search(r"New observations detected:\s*(\d+)", content)
+            layers = re.search(r"AGOL: (\d+)/\d+ successful", content)
+            if agol_ok:
+                result["agol_status"] = "success"
+            elif layers and int(layers.group(1)) > 0:
+                result["agol_status"] = "partial"
+            else:
+                result["agol_status"] = "failed"
+
+            if not email_ok:
+                result["email_status"] = "failed"
+            elif "No pending notifications" in content:
+                result["email_status"] = "none_needed"
+            else:
+                result["email_status"] = "success"
+
+        m = re.search(r"Previous: \d+ \| Current: \d+ \| New: (\d+)", content)
         if m:
             result["new_obs_count"] = int(m.group(1))
-        else:
-            m = re.search(r"New observations:\s+(\d+)", content)
-            if m:
-                result["new_obs_count"] = int(m.group(1))
 
-        m = re.search(r"Completed at:\s*([\d\-]+ [\d:]+)", content)
+        m = re.search(r"COMPLETE — .* — ([\d\-]+ [\d:]+)", content)
         if m:
             result["run_timestamp"] = m.group(1)
 
-        for match in re.finditer(r"⚠ ([\w\s]+):\s*(\d+) observations without SMU layer", content):
+        for match in re.finditer(r"⚠ ([\w\s]+):\s*(\d+) without SMU layer", content):
             result["warnings"].append(f"{match.group(1).strip()}: {match.group(2)} observations without SMU layer")
 
-        if "CRITICAL: New observations detected but staff were NOT notified" in content:
+        if "CRITICAL: New observations detected but staff NOT notified" in content:
             result["warnings"].append("Staff notification email failed — new observations unnotified")
 
         logger.info(f"✓ Log parsed: AGOL={result['agol_status']}, Email={result['email_status']}, NewObs={result['new_obs_count']}")

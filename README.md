@@ -21,6 +21,68 @@ This repo automates the process of:
 
 ---
 
+## How the data flows
+
+```mermaid
+flowchart LR
+    subgraph triggers["What starts it"]
+        schedule["Schedule:<br/>twice a day"]
+        manual["Run by hand:<br/>resend missed alerts"]
+        viewer["Council staff open<br/>the dashboard"]
+    end
+
+    subgraph sources["Data sources"]
+        inat[("iNaturalist<br/>observations")]
+        gis[("Council GIS:<br/>management units and<br/>operating areas")]
+        layers[("ArcGIS Online map layers:<br/>managed sites, land parcels,<br/>containment zones")]
+    end
+
+    subgraph pipeline["Main pipeline"]
+        login{"iNaturalist<br/>sign-in valid?<br/>If not, stop"}
+        process["Fetch observations, sort by<br/>programme, match to<br/>areas and managed sites"]
+        account{"Right ArcGIS account<br/>and edit rights?<br/>If not, skip this update"}
+    end
+
+    subgraph saved["Where results are saved"]
+        gdb[("Internal geodatabase<br/>and run log")]
+        online[("ArcGIS Online<br/>observation layers")]
+        summary[("Public summary file<br/>on GitHub Pages")]
+    end
+
+    export["Dashboard export:<br/>build summary figures"]
+
+    subgraph used["Who uses it"]
+        email["Emails: alerts to field staff,<br/>run report to admin"]
+        dashboard["Dashboard<br/>web page"]
+    end
+
+    schedule -.-> login
+    schedule -.->|"a few minutes later"| export
+    manual -.-> email
+    viewer -.->|"sign in"| dashboard
+
+    login -->|"yes"| process
+    inat -->|"copied"| process
+    gis -->|"area details copied"| process
+    layers -->|"site matches copied"| process
+    process --> gdb
+    process -->|"new priority sightings"| email
+    gdb --> account
+    account -->|"yes, replace all"| online
+    gdb --> export
+    export --> summary
+
+    online ==>|"live"| dashboard
+    layers ==>|"live"| dashboard
+    inat ==>|"photos, live"| dashboard
+    summary ==>|"Home tab figures"| dashboard
+    online ==>|"for resends"| email
+```
+
+Cylinders are stored data, boxes are steps or people, diamonds are checks, and dotted arrows show what starts something; solid arrows copy data during a run, and thick arrows read it at the moment it is needed. The main point: observations are a copy refreshed twice a day, and the dashboard reads that copy, along with the managed sites and other map layers, live each time someone signs in.
+
+---
+
 ## Repo Structure
 
 ```

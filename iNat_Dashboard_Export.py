@@ -75,8 +75,6 @@ AGOL_SERVICE_ID = config.AGOL_SERVICE_ITEM_ID
 GITHUB_REPO_PATH = config.GITHUB_REPO_PATH
 OUTPUT_JSON      = os.path.join(GITHUB_REPO_PATH, "dashboard_data.json")
 
-FEED_LIMIT = 20
-
 SPECIES_LIST_COUNTS = {
     "Eradication": 27,
     "Exclusion": 13,
@@ -387,23 +385,7 @@ def build_payload(gdb: dict, log_info: dict, tracking: dict, agol_counts: dict |
         programme_name = prog_key.replace("_", " ")
         sp_count = SPECIES_LIST_COUNTS.get(programme_name, 0)
 
-        most_recent = {}
-        date_col = next((c for c in ("observed_on",) if c in gdf.columns), None)
         name_col = next((c for c in ("speciesName", "taxon_name", "species_guess") if c in gdf.columns), None)
-        loc_col  = next((c for c in ("operatingArea", "place_guess") if c in gdf.columns), None)
-        if date_col:
-            try:
-                sorted_gdf = gdf.dropna(subset=[date_col]).sort_values(date_col, ascending=False)
-                if len(sorted_gdf) > 0:
-                    row = sorted_gdf.iloc[0]
-                    most_recent = {
-                        "date":     str(row[date_col])[:10],
-                        "species":  str(row[name_col]) if name_col and pd.notna(row[name_col]) else "",
-                        "location": str(row[loc_col])  if loc_col  and pd.notna(row[loc_col])  else "",
-                    }
-            except Exception:
-                pass
-
         species_breakdown = []
         if name_col:
             try:
@@ -440,7 +422,6 @@ def build_payload(gdb: dict, log_info: dict, tracking: dict, agol_counts: dict |
             "in_managed_site": in_managed_site,
             "not_in_managed_site": not_in_managed_site,
             "gpnz_excluded": gpnz_excluded,
-            "most_recent": most_recent,
             "species_breakdown": species_breakdown,
             "source": "gdb",
         }
@@ -450,32 +431,6 @@ def build_payload(gdb: dict, log_info: dict, tracking: dict, agol_counts: dict |
         "exclusion":               cat_stats(gdb["exclusion"],    "Exclusion"),
         "progressive_containment": cat_stats(gdb["progressive"],  "Progressive Containment"),
     }
-
-    recent_observations = []
-    if gdb["all"] is not None:
-        gdf_all = gdb["all"]
-        date_col = "observed_on" if "observed_on" in gdf_all.columns else None
-        if date_col:
-            try:
-                sorted_gdf = gdf_all.sort_values(date_col, ascending=False)
-            except Exception:
-                sorted_gdf = gdf_all
-        else:
-            sorted_gdf = gdf_all
-
-        name_col = next((c for c in ("speciesName", "taxon_name", "species_guess") if c in sorted_gdf.columns), None)
-        loc_col  = next((c for c in ("operatingArea", "Name", "SMU_Name", "place_guess") if c in sorted_gdf.columns), None)
-        cat_col  = "programme" if "programme" in sorted_gdf.columns else None
-        id_col   = "id" if "id" in sorted_gdf.columns else None
-
-        for _, row in sorted_gdf.head(FEED_LIMIT).iterrows():
-            recent_observations.append({
-                "species":     str(row[name_col])  if name_col  and pd.notna(row[name_col])  else "Unknown",
-                "category":    str(row[cat_col])   if cat_col   and pd.notna(row[cat_col])   else "Unknown",
-                "location":    str(row[loc_col])   if loc_col   and pd.notna(row[loc_col])   else "",
-                "observed_on": str(row[date_col])[:10] if date_col and pd.notna(row[date_col]) else "",
-                "id":          int(row[id_col])    if id_col    and pd.notna(row[id_col])    else None,
-            })
 
     email_label = log_info.get("email_status", "unknown")
     if email_label == "none_needed":
@@ -505,6 +460,7 @@ def build_payload(gdb: dict, log_info: dict, tracking: dict, agol_counts: dict |
                 if gdb_n != agol_n:
                     warnings.append(f"{label}: GDB has {gdb_n} features, AGOL has {agol_n} — possible sync issue")
 
+    # This file is public: totals only, never details of individual sightings.
     payload = {
         "last_updated":        now_utc,
         "total_observations":  total_observations,
@@ -513,7 +469,6 @@ def build_payload(gdb: dict, log_info: dict, tracking: dict, agol_counts: dict |
         "categories":          categories,
         "system":              system,
         "warnings":            warnings,
-        "recent_observations": recent_observations,
     }
 
     return payload

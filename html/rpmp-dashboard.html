@@ -251,7 +251,6 @@ body { font-family: Inter, "Segoe UI Variable Text", "Segoe UI", -apple-system, 
 .ps-row { display: flex; align-items: center; gap: 2mm; margin: var(--gap) 0; line-height: 1.15; }
 .ps-row > span:nth-child(2) { flex: 1; min-width: 0; }
 .ps-sw { flex: 0 0 18px; min-height: 14px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.ps-sw.dark { background: #6b6b6b; }   /* pale outlines would vanish on white paper */
 .ps-hint { font-size: 8pt; color: #4e4e4e; }
 .ps-scale { display: flex; align-items: flex-start; gap: 4mm; }
 .ps-scale svg { display: block; overflow: visible; }
@@ -344,7 +343,7 @@ body { font-family: Inter, "Segoe UI Variable Text", "Segoe UI", -apple-system, 
   </nav>
   <div class="top-right">
     <span id="updated"></span>
-    <span class="row"><span id="user"></span><button id="theme-btn" title="Switch between light and dark mode" aria-label="Switch between light and dark mode"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 0 0 -8 0 M3 12h1 M12 3v1 M20 12h1 M12 20v1 M5.6 5.6l.7 .7 M18.4 5.6l-.7 .7 M17.7 17.7l.7 .7 M6.3 17.7l-.7 .7"/></svg></button><button id="help-btn" title="How to use this dashboard">? Help</button><button id="signout" hidden>Sign out</button></span>
+    <span class="row"><button id="theme-btn" title="Switch between light and dark mode" aria-label="Switch between light and dark mode"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 0 0 -8 0 M3 12h1 M12 3v1 M20 12h1 M12 20v1 M5.6 5.6l.7 .7 M18.4 5.6l-.7 .7 M17.7 17.7l.7 .7 M6.3 17.7l-.7 .7"/></svg></button><button id="help-btn" title="How to use this dashboard">? Help</button><button id="signout" hidden>Sign out</button></span>
   </div>
 </header>
 
@@ -619,7 +618,7 @@ require([
     try { cred = await esriId.checkSignInStatus(SHARING); }
     catch { cred = await esriId.getCredential(SHARING); }   // goes to the Horizons sign-in page and back
 
-    $("user").textContent = cred.userId;
+    $("signout").title = "Signed in as " + cred.userId;
     $("signout").hidden = false;
     $("signout").addEventListener("click", () => { esriId.destroyCredentials(); location.reload(); });
     setStatus("");
@@ -1194,7 +1193,7 @@ require([
     $("ps-sub").textContent = "iNaturalist pest plant observations" + (filters.length ? " - " + filters.join(" · ") : "");
 
     const swatches = [];   // symbols to draw once the rows are on the page
-    const row = (c, count) => `<div class="ps-row" data-cut><span class="ps-sw${c.dark ? " dark" : ""}" data-i="${swatches.push(c) - 1}"></span><span>${esc(c.label)}</span>` +
+    const row = (c, count) => `<div class="ps-row" data-cut><span class="ps-sw" data-i="${swatches.push(c) - 1}"></span><span>${esc(c.label)}</span>` +
                               `${count ? `<span>${fmt(c.n)}</span>` : ""}</div>`;
 
     // Observations: count, then the map's own symbols.
@@ -1221,26 +1220,23 @@ require([
       if (zones.length) html += `<h2>Containment zones${species ? ": " + esc(species) : ""}</h2>` + (await legendClasses(l, zones, "Containment zone")).map(c => row(c)).join("");
     }
 
-    // Everything else switched on in the Layers list. The parcel layers share one entry.
-    let other = "", parcelsDone = false;
+    // Everything else switched on in the Layers list, except land parcels (obvious on the map, like roads).
+    let other = "";
     const base = webmap.basemap ? [...webmap.basemap.baseLayers.toArray(), ...webmap.basemap.referenceLayers.toArray()] : [];
-    const known = [...Object.values(obsLayers), sitesLayer, ...zoneLayers, ...base];
+    const known = [...Object.values(obsLayers), sitesLayer, ...zoneLayers, ...parcelLayers, ...base];
     for (const l of webmap.allLayers.toArray()) {
-      if (l.type !== "feature" || known.includes(l)) continue;
-      const parcel = parcelLayers.includes(l);
-      if ((parcel && parcelsDone) || (!parcel && l.legendEnabled === false)) continue;
+      if (l.type !== "feature" || known.includes(l) || l.legendEnabled === false) continue;
       const feats = await drawnIn(l, extent);
       if (!feats.length) continue;
       const classes = await legendClasses(l, feats, l.title);
-      if (parcel) { parcelsDone = true; if (classes[0]) other += row({ ...classes[0], label: "Land parcels", dark: true }); }
-      else other += classes.map(c => row(classes.length > 1 ? { ...c, label: `${l.title}: ${c.label}` } : { ...c, label: l.title })).join("");
+      other += classes.map(c => row(classes.length > 1 ? { ...c, label: `${l.title}: ${c.label}` } : { ...c, label: l.title })).join("");
     }
     if (other) html += `<h2>Other layers</h2>` + other;
 
     html += scaleBlock(area);
     // Map credits go here, not beside the logo: they can run to many lines.
     const credits = document.querySelector("#map .esri-attribution__sources")?.textContent.trim() || "Esri";
-    html += `<div class="ps-note"><p>Observations come from iNaturalist and are categorised automatically. Some locations are approximate.</p>` +
+    html += `<div class="ps-note"><p>Some observation locations are approximate.</p>` +
             `<p class="ps-credits">Map credits: ${esc(credits)}</p></div>`;
     const side = $("ps-side");
     side.classList.remove("tight");

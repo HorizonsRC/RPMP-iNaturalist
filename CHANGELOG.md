@@ -2,6 +2,11 @@
 
 Notable changes to the pipeline, dashboard export and documentation, newest first. The twice-daily automatic data updates are not listed.
 
+## 2026-12-23
+
+### Added
+- A "Print map" button on the dashboard's programme tabs. It prints the chosen part of the map on the Horizons A4 landscape template, with a legend, observation counts and scale bar.
+
 ## 2026-12-22
 
 ### Changed

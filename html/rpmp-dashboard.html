@@ -208,6 +208,63 @@ body { font-family: Inter, "Segoe UI Variable Text", "Segoe UI", -apple-system, 
 .bar-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .note { font-size: 12px; color: var(--faint); line-height: 1.45; margin-top: 14px; }
 
+
+/* ── Print map: button and preview bar over the map, dashed outline of the area that prints ── */
+#map { overflow: hidden; }
+#print-btn { display: flex; align-items: center; gap: 7px; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; cursor: pointer;
+             color: var(--text); background: var(--surface); border: 1px solid var(--input-border); border-radius: 6px; }
+#print-btn:hover { background: var(--soft); }
+#print-btn .icon { width: 17px; height: 17px; }
+#print-bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 5; width: max-content; max-width: calc(100% - 130px);
+             display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 10px 8px 16px; font-size: 13px;
+             color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(24,36,51,.3); }
+#print-bar button { font: inherit; font-weight: 600; padding: 5px 14px; border-radius: 6px; cursor: pointer; border: 1px solid var(--accent); }
+#print-bar button:disabled { opacity: .5; cursor: default; }
+#print-go { background: var(--accent); color: var(--surface); }
+#print-cancel { background: var(--surface); color: var(--accent); }
+#print-frame { position: absolute; pointer-events: none; outline: 2px dashed #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.4); }
+
+/* Printed page: Horizons A4 landscape map template, same as the Priority Habitats map.
+   Always black on white, whichever mode the dashboard is in. Zero page margin stops the
+   browser adding its own header and footer; the padding gives the template's 5 mm margin. */
+#print-sheet { display: none; grid-template-rows: minmax(0,1fr) 16mm 5mm; width: 297mm; height: 209mm; padding: 5mm; overflow: hidden;
+               font-family: Calibri, Carlito, "Segoe UI", sans-serif; color: #000; background: #fff; color-scheme: light; }
+#print-sheet.measure { display: grid; position: fixed; left: -500mm; top: 0; visibility: hidden; }   /* off-screen, to check the legend fits */
+@page { size: A4 landscape; margin: 0; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.printing { display: block; height: auto; overflow: visible; background: #fff; }
+  body.printing > :not(#print-sheet) { display: none !important; }
+  body.printing #print-sheet { display: grid; }
+}
+.ps-frame { display: grid; grid-template-columns: 1fr 62mm; grid-template-rows: minmax(0,1fr); min-height: 0; border: 0.5pt solid #000; }
+.ps-map { min-width: 0; min-height: 0; overflow: hidden; }
+.ps-map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ps-side { --row: 9pt; --gap: 1mm; min-height: 0; overflow: hidden; border-left: 0.5pt solid #000; padding: 3mm; font-size: var(--row); display: flex; flex-direction: column; }
+.ps-side > * { flex-shrink: 0; }
+.ps-side.tight { --row: 7.5pt; --gap: 0.3mm; }
+.ps-side h2 { font-size: 10pt; font-weight: 700; margin: 3mm 0 1mm; }
+.ps-side.tight h2 { font-size: 9pt; margin: 2mm 0 0.5mm; }
+.ps-side h2:first-child { margin-top: 0; }
+.ps-total { font-size: 18pt; font-weight: 700; line-height: 1.1; margin-bottom: 1mm; }
+.ps-total.excl { color: #952828; } .ps-total.erad { color: #6e5200; } .ps-total.prog { color: #2f5a0d; }
+.ps-row { display: flex; align-items: center; gap: 2mm; margin: var(--gap) 0; line-height: 1.15; }
+.ps-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.ps-sw { flex: 0 0 18px; min-height: 14px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ps-hint { font-size: 8pt; color: #4e4e4e; }
+.ps-scale { display: flex; align-items: flex-start; gap: 4mm; }
+.ps-scale svg { display: block; overflow: visible; }
+.ps-ratio { font-size: 8pt; color: #4e4e4e; margin-top: 0.5mm; }
+.ps-note { font-size: 7pt; color: #4e4e4e; margin-top: auto; padding-top: 2mm; line-height: 1.3; }
+.ps-band { display: flex; align-items: stretch; min-height: 0; border: 0.5pt solid #000; border-top: 0; }
+.ps-titles { flex: 1; min-width: 0; padding: 1mm 5mm; display: flex; flex-direction: column; justify-content: center; }
+.ps-titles h1 { font-size: 16pt; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-titles p { font-size: 12pt; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-meta { flex: 0 0 auto; max-width: 75mm; align-self: center; text-align: right; font-size: 6pt; line-height: 1.3; padding-right: 3mm; }
+.ps-logo { flex: 0 0 auto; height: 100%; width: auto; display: block; }
+.ps-disc { border: 0.5pt solid #000; border-top: 0; font-size: 5.5pt; line-height: 1.15; color: #4e4e4e; text-align: center;
+           display: flex; align-items: center; justify-content: center; padding: 0 3mm; overflow: hidden; }
+
 /* ── Fit to the window: tighter spacing and less detail as the height shrinks ── */
 @media (min-width: 901px) and (max-height: 900px) {
   .top { min-height: 58px; padding: 0 24px; }
@@ -326,6 +383,13 @@ body { font-family: Inter, "Segoe UI Variable Text", "Segoe UI", -apple-system, 
       <li><b>Containment zones</b> (Progressive Containment only): tick the box, then pick a species in the Species filter to show that species' AMZ and GNPZ zones. Changing the species swaps the zones shown.</li>
     </ul>
 
+    <h3>Printing</h3>
+    <ul>
+      <li><b>Print map</b> (top right of each programme's map) outlines the part of the map that will be printed. Pan or zoom to adjust it, then click <b>Print</b>, or <b>Cancel</b> to stop.</li>
+      <li>You get an A4 landscape map with a legend, a scale bar and a count of the observations inside the outline. Your filters apply to the print and are listed under its title.</li>
+      <li>To save a file instead, choose <b>Save as PDF</b> in the print window.</li>
+    </ul>
+
     <div class="tip">Observation data comes from iNaturalist and is categorised automatically. A location may be approximate if the observer obscured it.</div>
   </div>
 </dialog>
@@ -391,6 +455,20 @@ body { font-family: Inter, "Segoe UI Variable Text", "Segoe UI", -apple-system, 
   <div id="map"></div>
   <aside id="details" hidden><div id="features"></div></aside>
 </section>
+
+<!-- Printed page, filled in by printMap() -->
+<div id="print-sheet">
+  <div class="ps-frame">
+    <div class="ps-map"><img id="ps-img" alt="Map"></div>
+    <div class="ps-side" id="ps-side"></div>
+  </div>
+  <div class="ps-band">
+    <div class="ps-titles"><h1 id="ps-title"></h1><p id="ps-sub"></p></div>
+    <div class="ps-meta" id="ps-meta"></div>
+    <img class="ps-logo" id="ps-logo" src="hrc-map-logo.png" alt="Horizons Regional Council">
+  </div>
+  <div class="ps-disc"><span>EXCLUSION OF LIABILITY ARISING FROM SUPPLY OF INFORMATION: Horizons Regional Council endeavours to provide useful and accurate information. Horizons Regional Council shall not, however be liable whether in contract, tort, equity or otherwise, for any loss or damage of any type<br>(including consequential losses) arising directly or indirectly from the inadequacy, inaccuracy or any other deficiency in information supplied irrespective of the cause. Use of information supplied is entirely at the risk of the recipient and shall be deemed to be acceptance of this liability exclusion.</span></div>
+</div>
 
 <script src="https://js.arcgis.com/4.30/"></script>
 <script>
@@ -496,8 +574,9 @@ require([
   "esri/widgets/Expand",
   "esri/widgets/Home",
   "esri/widgets/Features",
-  "esri/core/reactiveUtils"
-], (esriConfig, OAuthInfo, esriId, WebMap, MapView, FeatureLayer, Legend, LayerList, Expand, Home, Features, reactiveUtils) => {
+  "esri/core/reactiveUtils",
+  "esri/symbols/support/symbolUtils"
+], (esriConfig, OAuthInfo, esriId, WebMap, MapView, FeatureLayer, Legend, LayerList, Expand, Home, Features, reactiveUtils, symbolUtils) => {
 
   const $ = id => document.getElementById(id);
 
@@ -520,6 +599,7 @@ require([
   let view = null, webmap = null, sitesLayer = null, features = null;
   let parcelLayers = [];
   let zoneGroup = null, zoneLayers = [];
+  let printEls = null, previewOn = false;   // Print map: outline and bar over the map
   let pendingOpen = null;     // { tab, oid }: observation to show once its tab and map are ready
   const obsLayers = {};
   const baseDef = new Map();  // layer → its definitionExpression from the web map
@@ -561,6 +641,7 @@ require([
   // ── Tabs ──────────────────────────────────────────────────────────────────
   async function showTab(tab) {
     current = tab;
+    showPreview(false);
     document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
     document.body.className = tab === "home" ? "" : "t-" + tab;
     $("home-view").hidden = tab !== "home";
@@ -790,6 +871,7 @@ require([
     view.ui.add(new Home({ view }), "top-left");
     view.ui.add(new Expand({ view, content: new Legend({ view }), expandTooltip: "Legend", group: "tr" }), "top-left");
     view.ui.add(new Expand({ view, content: new LayerList({ view }), expandTooltip: "Layers", group: "tr" }), "top-left");
+    setupPrint();
 
     const missing = Object.keys(PROGS).filter(k => !obsLayers[k]).map(k => PROGS[k].layerTitle);
     if (!sitesLayer) missing.push("Pest Plant Sites (a layer with specieName and OperatingArea fields)");
@@ -853,6 +935,7 @@ require([
   // Find what was clicked in the allowed layers only, fetch the full records (all fields, so the
   // web map's pop-up content and related inspections work), and show them in the details panel.
   async function showDetails(e) {
+    if (previewOn) return;   // choosing the print area
     const allowed = [obsLayers[current], sitesLayer, ...zoneLayers, ...parcelLayers].filter(Boolean);
     const hit = await view.hitTest(e, { include: allowed });
     const idsByLayer = new Map();
@@ -897,6 +980,264 @@ require([
     }
     if (sitesLayer) sitesLayer.definitionExpression = withBase(sitesLayer, sitesWhere(tab));
     applyZones();
+  }
+
+  // ── Print map ─────────────────────────────────────────────────────────────
+  // Same approach as the Priority Habitats map: outline the print area, take a picture of it, and
+  // put it on the Horizons A4 landscape template with a legend built from what is in the picture.
+  // The map frame on paper is about 224.6 × 177.8 mm; the picture is trimmed to that shape.
+  const PRINT_ASPECT = 1.26, MAP_FRAME_MM = 224.6;
+
+  function setupPrint() {
+    const btn = document.createElement("button");
+    btn.id = "print-btn";
+    btn.title = "Choose the area to print, then print it or save it as a PDF";
+    btn.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2 M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4 M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2z"/></svg>Print map`;
+    btn.addEventListener("click", () => showPreview(true));
+    view.ui.add(btn, "top-right");
+
+    // The outline and bar are page elements, not map layers, so they never appear in the picture.
+    const frame = document.createElement("div");
+    frame.id = "print-frame";
+    frame.hidden = true;
+    (view.surface || view.container).appendChild(frame);
+    const bar = document.createElement("div");
+    bar.id = "print-bar";
+    bar.hidden = true;
+    bar.innerHTML = `<span>This area will be printed. Pan or zoom to adjust.</span><button id="print-go">Print</button><button id="print-cancel">Cancel</button>`;
+    view.container.appendChild(bar);
+    printEls = { btn, frame, bar };
+
+    $("print-go").addEventListener("click", () => printMap().catch(err => {
+      console.error(err);
+      setStatus("Could not make the print: " + (err.message || err));
+    }));
+    $("print-cancel").addEventListener("click", () => showPreview(false));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && previewOn && !$("help").open) showPreview(false); });
+    reactiveUtils.watch(() => [view.width, view.height], drawPrintFrame);
+  }
+
+  function showPreview(on) {
+    if (!printEls) return;
+    previewOn = on;
+    if (on) { features.visible = false; drawPrintFrame(); }   // closing the details gives the map its full width
+    printEls.frame.hidden = printEls.bar.hidden = !on;
+    printEls.btn.hidden = on;
+  }
+
+  // Part of the map that gets printed: the centre, trimmed to the frame's shape (screen pixels).
+  function printArea() {
+    const w = view.width, h = view.height;
+    return w / h > PRINT_ASPECT
+      ? { x: Math.round((w - h * PRINT_ASPECT) / 2), y: 0, width: Math.round(h * PRINT_ASPECT), height: h }
+      : { x: 0, y: Math.round((h - w / PRINT_ASPECT) / 2), width: w, height: Math.round(w / PRINT_ASPECT) };
+  }
+  function drawPrintFrame() {
+    const a = printArea();
+    Object.assign(printEls.frame.style, { left: a.x + "px", top: a.y + "px", width: a.width + "px", height: a.height + "px" });
+  }
+
+  async function printMap() {
+    const go = $("print-go"), tab = current;
+    if (go.disabled) return;   // already preparing
+    go.disabled = true;
+    setStatus("");
+    go.textContent = "Preparing…";
+    try {
+      // Wait for the map to finish drawing, but not forever if a layer is stuck.
+      await Promise.race([reactiveUtils.whenOnce(() => !view.updating), new Promise(done => setTimeout(done, 20000))]);
+      const area = printArea();
+      // Ask for twice the pixels (capped) for a sharper print; fall back to screen size.
+      const shot = await view.takeScreenshot({ format: "png", area, width: Math.min(4096, Math.round(area.width * 2)) })
+        .catch(() => view.takeScreenshot({ format: "png", area }));
+      const fileName = await fillPrintSheet(tab, area);
+      $("ps-img").src = shot.dataUrl;
+      await $("ps-img").decode();
+      await $("ps-logo").decode().catch(() => {});
+      if (current !== tab || !previewOn) return;   // cancelled, or moved to another tab
+
+      const pageTitle = document.title;
+      window.addEventListener("afterprint", () => {
+        document.body.classList.remove("printing");
+        document.title = pageTitle;
+        showPreview(false);
+      }, { once: true });
+      document.title = fileName;   // default name when saving as PDF
+      document.body.classList.add("printing");
+      window.print();
+    } finally {
+      go.disabled = false;
+      go.textContent = "Print";
+    }
+  }
+
+  // Features of a layer drawn inside the print area. Empty if the layer is off or out of its scale range.
+  async function drawnIn(layer, extent) {
+    const lv = layer && view.allLayerViews.find(v => v.layer === layer);
+    if (!lv || lv.suspended || !lv.createQuery) return [];
+    try {
+      const q = lv.createQuery();
+      q.geometry = extent;
+      return (await lv.queryFeatures(q)).features;
+    } catch (err) { console.warn("Print legend: could not read", layer.title, err); return []; }
+  }
+
+  // One legend entry per symbol class that has something in the print area: { label, symbol, n }.
+  async function legendClasses(layer, feats, name) {
+    const r = layer.renderer, out = new Map();
+    for (const f of feats) {
+      let info = null, symbol = r?.symbol, label = name;
+      if (r?.type === "unique-value" || r?.type === "class-breaks") {
+        try { info = await (r.type === "unique-value" ? r.getUniqueValueInfo(f) : r.getClassBreakInfo(f)); }
+        catch (err) { console.warn("Print legend: no class for a feature in", layer.title, err); }
+        symbol = info ? info.symbol : r.defaultSymbol;
+        if (!symbol) continue;   // not drawn on the map
+        label = info ? info.label || info.value || name : r.defaultLabel || "Other";
+      }
+      label = SPECIES[label] || String(label);
+      const c = out.get(label) || { label, symbol, opacity: layer.opacity, n: 0 };
+      c.n++;
+      out.set(label, c);
+    }
+    return [...out.values()].sort((a, b) => b.n - a.n);
+  }
+
+  // Scale bar, scale ratio and north arrow for the legend column, measured at the printed
+  // size. North is always up: map rotation is switched off.
+  function scaleBlock(area) {
+    let mPerPx = view.resolution;   // ground metres per screen pixel
+    if (view.spatialReference.isWebMercator) mPerPx *= Math.cos(view.center.latitude * Math.PI / 180);
+    const mPerMm = mPerPx * area.width / MAP_FRAME_MM;   // ground metres per printed mm
+    const ratio = mPerMm * 1000;
+    const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(ratio)) - 1));
+    const ratioText = (Math.round(ratio / p) * p).toLocaleString("en-NZ");
+
+    // Bar up to 40 mm long, template style: ticks at quarters, labels at 0, half and full.
+    const target = 40 * mPerMm;
+    const p10 = Math.pow(10, Math.floor(Math.log10(target)));
+    const nice = [5, 2, 1].map(k => k * p10).find(v => v <= target) || p10;
+    const bar = nice / mPerMm;   // mm on paper
+    const km = nice >= 1000;
+    const num = v => String(+(km ? v / 1000 : v).toFixed(3));
+    const x0 = 2, W = bar + 12, y = 8.5;   // y = bar line; the north arrow's base sits on it too
+    let ticks = "";
+    for (let i = 0; i <= 4; i++) {
+      const x = (x0 + bar * i / 4).toFixed(2);
+      ticks += `<line x1="${x}" x2="${x}" y1="${y}" y2="${(y - (i % 2 === 0 ? 2.4 : 1.3)).toFixed(2)}"/>`;
+    }
+    const label = (x, s) => `<text x="${x.toFixed(2)}" y="${y - 3}" text-anchor="middle">${s}</text>`;
+    const barSvg =
+      `<svg width="${W.toFixed(1)}mm" height="10mm" viewBox="0 0 ${W.toFixed(2)} 10">
+         <g stroke="#222" stroke-width="0.35">
+           <line x1="${x0}" x2="${(x0 + bar).toFixed(2)}" y1="${y}" y2="${y}"/>${ticks}</g>
+         <g font-size="2.6" fill="#222" font-family="Calibri, Carlito, sans-serif">
+           ${label(x0, "0")}${label(x0 + bar / 2, num(nice / 2))}${label(x0 + bar, `${num(nice)} ${km ? "km" : "m"}`)}</g>
+       </svg>`;
+
+    // Classic north arrow: left half black, right half white, "N" above. Same height and
+    // units (mm) as the scale bar, with the arrow's base on the bar line and "N" just above.
+    const arrowSvg =
+      `<svg width="6mm" height="10mm" viewBox="0 0 6 10">
+         <text x="3" y="${y - 5.4}" text-anchor="middle" font-size="3.2" font-weight="700"
+               font-family="Calibri, Carlito, sans-serif" fill="#222">N</text>
+         <polygon points="3,${y - 4.8} 1.2,${y} 3,${y - 1.3}" fill="#222"/>
+         <polygon points="3,${y - 4.8} 3,${y - 1.3} 4.8,${y}" fill="#fff"/>
+         <polygon points="3,${y - 4.8} 4.8,${y} 3,${y - 1.3} 1.2,${y}" fill="none" stroke="#222" stroke-width="0.3" stroke-linejoin="round"/>
+       </svg>`;
+
+    return `<h2>Scale</h2>
+            <div class="ps-scale"><div>${barSvg}<div class="ps-ratio">1:${ratioText} at A4</div></div>${arrowSvg}</div>`;
+  }
+
+  // Fills in the printed page and returns a file name for the PDF.
+  async function fillPrintSheet(tab, area) {
+    const p = PROGS[tab], f = state[tab].f, obs = obsLayers[tab];
+    const a = view.toMap({ x: area.x, y: area.y }), b = view.toMap({ x: area.x + area.width, y: area.y + area.height });
+    const extent = view.extent.clone();
+    extent.xmin = a.x; extent.ymax = a.y; extent.xmax = b.x; extent.ymin = b.y;
+
+    const species = f.species ? spLabel(f.species) : "";
+    const filters = [f.period ? PERIODS.find(o => o.value === f.period).label.toLowerCase() : "all dates", f.area || "all operating areas"];
+    if (p.siteFilters && f.insite) filters.push(f.insite === "Y" ? "in managed sites" : "not in managed sites");
+    if (p.siteFilters && f.zone) filters.push(`${f.zone} zone`);
+    $("ps-title").textContent = `${p.name}: ${species || "all species"}`;
+    $("ps-sub").textContent = `iNaturalist pest plant observations - ${filters.join(" · ")}`;
+
+    const swatches = [];   // symbols to draw once the rows are on the page
+    const row = (c, count) => `<div class="ps-row" data-cut><span class="ps-sw" data-i="${swatches.push(c) - 1}"></span><span>${esc(c.label)}</span>` +
+                              `${count ? `<span>${fmt(c.n)}</span>` : ""}</div>`;
+
+    // Observations: count, then the map's own symbols.
+    const found = await drawnIn(obs, extent);
+    let html = `<h2>Observations in print area</h2><p class="ps-total ${tab}">${fmt(found.length)}</p>`;
+    html += (await legendClasses(obs || {}, found, "Observation")).map(c => row(c, true)).join("");
+    // If the symbols don't tell species apart, list the species as well.
+    const r = obs?.renderer || {};
+    if (found.length && !/speciesName/i.test([r.field, r.field2, r.field3, r.valueExpression].join())) {
+      const byId = new Map(state[tab].rows.map(x => [x[obs.objectIdField], x])), counts = {};
+      for (const x of found) {
+        const name = spLabel(byId.get(x.attributes[obs.objectIdField])?.speciesName);
+        counts[name] = (counts[name] || 0) + 1;
+      }
+      html += `<h2>Species</h2>` + Object.entries(counts).sort((x, y) => y[1] - x[1])
+        .map(([name, n]) => `<div class="ps-row" data-cut><span class="ps-sw"></span><span>${esc(name)}</span><span>${n}</span></div>`).join("");
+    }
+
+    const sites = await drawnIn(sitesLayer, extent);
+    if (sites.length) html += `<h2>Managed pest plant sites</h2>` + (await legendClasses(sitesLayer, sites, "Managed site")).map(c => row(c, true)).join("");
+
+    for (const l of zoneLayers) {
+      const zones = await drawnIn(l, extent);
+      if (zones.length) html += `<h2>Containment zones${species ? ": " + esc(species) : ""}</h2>` + (await legendClasses(l, zones, "Containment zone")).map(c => row(c)).join("");
+    }
+
+    // Everything else switched on in the Layers list. The parcel layers share one entry.
+    let other = "", parcelsDone = false;
+    const base = webmap.basemap ? [...webmap.basemap.baseLayers.toArray(), ...webmap.basemap.referenceLayers.toArray()] : [];
+    const known = [...Object.values(obsLayers), sitesLayer, ...zoneLayers, ...base];
+    for (const l of webmap.allLayers.toArray()) {
+      if (l.type !== "feature" || known.includes(l)) continue;
+      const parcel = parcelLayers.includes(l);
+      if ((parcel && parcelsDone) || (!parcel && l.legendEnabled === false)) continue;
+      const feats = await drawnIn(l, extent);
+      if (!feats.length) continue;
+      const classes = await legendClasses(l, feats, l.title);
+      if (parcel) { parcelsDone = true; if (classes[0]) other += row({ ...classes[0], label: "Land parcels" }); }
+      else other += classes.map(c => row(classes.length > 1 ? { ...c, label: `${l.title}: ${c.label}` } : { ...c, label: l.title })).join("");
+    }
+    if (other) html += `<h2>Other layers</h2>` + other;
+
+    html += scaleBlock(area);
+    html += `<p class="ps-note">Observations come from iNaturalist and are categorised automatically. Some locations are approximate.</p>`;
+    const side = $("ps-side");
+    side.classList.remove("tight");
+    side.innerHTML = html;
+    await Promise.all(swatches.map(async (c, i) => {
+      if (!c.symbol) return;
+      try { side.querySelector(`.ps-sw[data-i="${i}"]`).appendChild(await symbolUtils.renderPreviewHTML(c.symbol, { size: 12, opacity: c.opacity ?? 1 })); }
+      catch (err) { console.warn("Print legend: no symbol for", c.label, err); }
+    }));
+
+    const attribution = document.querySelector("#map .esri-attribution__sources");
+    $("ps-meta").innerHTML = `<strong>Internal use only: may show locations hidden on iNaturalist.</strong><br>` +
+      `Printed: ${new Date().toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" })}<br>` +
+      `Data: iNaturalist${sites.length ? " and Horizons managed pest plant sites" : ""}${$("updated").textContent ? ` (${esc($("updated").textContent.trim())})` : ""}<br>` +
+      `Basemap: ${esc(attribution?.textContent.trim() || "Esri")}<br>Contains Crown Copyright Data`;
+
+    // Make sure the legend fits: smaller text first, then drop rows from the end and say so.
+    const sheet = $("print-sheet"), full = () => side.scrollHeight > side.clientHeight + 1;
+    sheet.classList.add("measure");
+    if (full()) side.classList.add("tight");
+    if (full()) {
+      const hint = document.createElement("p");
+      hint.className = "ps-hint";
+      side.querySelector(".ps-note").before(hint);
+      const rows = [...side.querySelectorAll("[data-cut]")];
+      for (let n = 1; full() && rows.length; n++) { rows.pop().remove(); hint.textContent = `${n} more legend ${n === 1 ? "entry" : "entries"} not shown.`; }
+    }
+    sheet.classList.remove("measure");
+
+    return `${p.name} iNaturalist map${species ? " - " + species : ""}${f.area ? " - " + f.area : ""}`.replace(/[\\/:*?"<>|]/g, "-");
   }
 
   // ── Home ──────────────────────────────────────────────────────────────────

@@ -7,6 +7,10 @@ Notable changes to the pipeline, dashboard export and documentation, newest firs
 ### Added
 - A "Print map" button on the dashboard's programme tabs. It prints the chosen part of the map on the Horizons A4 landscape template, with a legend, observation counts and scale bar.
 
+### Changed
+- Observation symbols on the dashboard are 40% bigger than in the web map.
+- The dashboard header no longer shows the username. Hover over "Sign out" to see which account is signed in.
+
 ## 2026-12-22
 
 ### Changed

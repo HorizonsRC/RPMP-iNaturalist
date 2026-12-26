@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-25T16:10:22Z",
+  "last_updated": "2026-12-26T04:15:21Z",
   "total_observations": 585,
   "new_observations": 0,
   "date_breakdown": {
@@ -159,8 +159,8 @@
   "system": {
     "agol_status": "success",
     "email_status": "none needed",
-    "last_pipeline_run": "2026-12-26 05:02:52",
-    "log_file": "iNat_Pipeline_20261226_050014.log",
+    "last_pipeline_run": "2026-12-26 17:07:42",
+    "log_file": "iNat_Pipeline_20261226_170514.log",
     "agol_live_counts": {
       "iNat_Exclusion": 3,
       "iNat_Eradication": 152,

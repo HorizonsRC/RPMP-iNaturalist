@@ -1,13 +1,13 @@
 {
-  "last_updated": "2026-12-27T04:15:23Z",
+  "last_updated": "2026-12-27T16:10:21Z",
   "total_observations": 585,
   "new_observations": 0,
   "date_breakdown": {
     "last_7_days": 1,
     "last_30_days": 8,
-    "last_3_months": 21,
+    "last_3_months": 20,
     "last_year": 65,
-    "older_than_1_year": 485,
+    "older_than_1_year": 486,
     "unknown": 5
   },
   "categories": {
@@ -159,8 +159,8 @@
   "system": {
     "agol_status": "success",
     "email_status": "none needed",
-    "last_pipeline_run": "2026-12-27 17:07:40",
-    "log_file": "iNat_Pipeline_20261227_170513.log",
+    "last_pipeline_run": "2026-12-28 05:03:00",
+    "log_file": "iNat_Pipeline_20261228_050014.log",
     "agol_live_counts": {
       "iNat_Exclusion": 3,
       "iNat_Eradication": 152,

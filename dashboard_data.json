@@ -1,11 +1,11 @@
 {
-  "last_updated": "2027-01-02T04:15:21Z",
-  "total_observations": 585,
-  "new_observations": 0,
+  "last_updated": "2027-01-02T16:10:22Z",
+  "total_observations": 588,
+  "new_observations": 3,
   "date_breakdown": {
-    "last_7_days": 0,
-    "last_30_days": 9,
-    "last_3_months": 16,
+    "last_7_days": 3,
+    "last_30_days": 8,
+    "last_3_months": 17,
     "last_year": 68,
     "older_than_1_year": 487,
     "unknown": 5
@@ -104,17 +104,17 @@
       "source": "gdb"
     },
     "progressive_containment": {
-      "count": 430,
+      "count": 433,
       "species_in_list": 23,
       "unique_observed": 10,
       "smu_match_rate": 99.5,
       "in_managed_site": 46,
       "not_in_managed_site": 105,
-      "gpnz_excluded": 279,
+      "gpnz_excluded": 282,
       "species_breakdown": [
         {
           "species": "OMB",
-          "count": 195
+          "count": 198
         },
         {
           "species": "BAP",
@@ -159,13 +159,13 @@
   "system": {
     "agol_status": "success",
     "email_status": "none needed",
-    "last_pipeline_run": "2027-01-02 17:07:32",
-    "log_file": "iNat_Pipeline_20270102_170515.log",
+    "last_pipeline_run": "2027-01-03 05:02:48",
+    "log_file": "iNat_Pipeline_20270103_050014.log",
     "agol_live_counts": {
       "iNat_Exclusion": 3,
       "iNat_Eradication": 152,
-      "iNat_ProgressiveContainment": 430,
-      "iNat_AllProgrammes": 585
+      "iNat_ProgressiveContainment": 433,
+      "iNat_AllProgrammes": 588
     }
   },
   "warnings": [
